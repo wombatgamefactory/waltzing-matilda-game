@@ -1,0 +1,786 @@
+{
+ "version": 1,
+ "total_bytes": 2700355,
+ "assets": [
+  {
+   "id": "hero-wide",
+   "file": "hero-wide.webp",
+   "width": 1600,
+   "height": 659,
+   "bytes": 156726,
+   "status": "real",
+   "what": "Wide landing-page hero: 'Waltzing Matilda' title centred, swagman by the billabong with a jumbuck in his tucker bag, riders in the distance",
+   "source": "AI-Art/waltzing-matilda-key-art-wide-v2.png"
+  },
+  {
+   "id": "key-art-main",
+   "file": "key-art-main.webp",
+   "width": 1000,
+   "height": 747,
+   "bytes": 127820,
+   "status": "real",
+   "what": "Box-style key art (4:3), caps title, swagman, jumbuck in tucker bag, squatter and three troopers riding up",
+   "source": "AI-Art/waltzing-matilda-key-art-main.png"
+  },
+  {
+   "id": "card-back",
+   "file": "card-back.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 35876,
+   "status": "real",
+   "what": "Card back: swagman walking down the red road by the billabong (full colour), 3 mm rounded corners transparent; same shape as the faces",
+   "source": "AI-Art/waltzing-matilda-card-back-bleed.png"
+  },
+  {
+   "id": "billabong",
+   "file": "billabong.webp",
+   "width": 1000,
+   "height": 699,
+   "bytes": 159226,
+   "status": "real",
+   "what": "The Billabong (landscape card): teal one-ink billabong with coolibah, still water in the centre for the jumbuck pile, drinking jumbuck on the right bank; rounded transparent corners",
+   "source": "AI-Art/waltzing-matilda-billabong-dark-lines.png"
+  },
+  {
+   "id": "icon-yellow",
+   "file": "icon-yellow.webp",
+   "width": 128,
+   "height": 128,
+   "bytes": 5868,
+   "status": "real",
+   "what": "Yellow suit icon: solid black billy can (linocut stamp) on transparent, tight square (colour-blind marker)",
+   "source": "images/suit-icon-yellow.png"
+  },
+  {
+   "id": "badge-yellow",
+   "file": "badge-yellow.webp",
+   "width": 128,
+   "height": 128,
+   "bytes": 5096,
+   "status": "real",
+   "what": "Yellow badge: black billy can on a yellow-ground disc with chocolate ring, transparent outside the circle",
+   "source": "images/suit-icon-yellow.png"
+  },
+  {
+   "id": "icon-green",
+   "file": "icon-green.webp",
+   "width": 128,
+   "height": 128,
+   "bytes": 7198,
+   "status": "real",
+   "what": "Green suit icon: solid black windmill (linocut stamp) on transparent, tight square (colour-blind marker)",
+   "source": "images/suit-icon-green.png"
+  },
+  {
+   "id": "badge-green",
+   "file": "badge-green.webp",
+   "width": 128,
+   "height": 128,
+   "bytes": 5014,
+   "status": "real",
+   "what": "Green badge: black windmill on a green-ground disc with chocolate ring, transparent outside the circle",
+   "source": "images/suit-icon-green.png"
+  },
+  {
+   "id": "icon-red",
+   "file": "icon-red.webp",
+   "width": 128,
+   "height": 128,
+   "bytes": 4142,
+   "status": "real",
+   "what": "Red suit icon: solid black bush hat (linocut stamp) on transparent, tight square (colour-blind marker)",
+   "source": "images/suit-icon-red.png"
+  },
+  {
+   "id": "badge-red",
+   "file": "badge-red.webp",
+   "width": 128,
+   "height": 128,
+   "bytes": 4350,
+   "status": "real",
+   "what": "Red badge: black bush hat on a red-ground disc with chocolate ring, transparent outside the circle",
+   "source": "images/suit-icon-red.png"
+  },
+  {
+   "id": "icon-blue",
+   "file": "icon-blue.webp",
+   "width": 128,
+   "height": 128,
+   "bytes": 6154,
+   "status": "real",
+   "what": "Blue suit icon: solid black black swan (linocut stamp) on transparent, tight square (colour-blind marker)",
+   "source": "images/suit-icon-blue.png"
+  },
+  {
+   "id": "badge-blue",
+   "file": "badge-blue.webp",
+   "width": 128,
+   "height": 128,
+   "bytes": 5018,
+   "status": "real",
+   "what": "Blue badge: black black swan on a blue-ground disc with chocolate ring, transparent outside the circle",
+   "source": "images/suit-icon-blue.png"
+  },
+  {
+   "id": "icon-jumbuck",
+   "file": "icon-jumbuck.webp",
+   "width": 128,
+   "height": 128,
+   "bytes": 7516,
+   "status": "real",
+   "what": "Jumbuck (trump) suit icon: solid black merino sheep (linocut stamp) on transparent, tight square (colour-blind marker)",
+   "source": "images/suit-icon-sheep.png"
+  },
+  {
+   "id": "badge-jumbuck",
+   "file": "badge-jumbuck.webp",
+   "width": 128,
+   "height": 128,
+   "bytes": 5616,
+   "status": "real",
+   "what": "Jumbuck (trump) badge: black merino sheep on a jumbuck-ground disc with chocolate ring, transparent outside the circle",
+   "source": "images/suit-icon-sheep.png"
+  },
+  {
+   "id": "icon-trooper",
+   "file": "icon-trooper.webp",
+   "width": 128,
+   "height": 128,
+   "bytes": 6600,
+   "status": "real",
+   "what": "Trooper suit icon: solid black handcuffs (linocut stamp) on transparent, tight square (colour-blind marker)",
+   "source": "images/suit-icon-trooper.png"
+  },
+  {
+   "id": "badge-trooper",
+   "file": "badge-trooper.webp",
+   "width": 128,
+   "height": 128,
+   "bytes": 4676,
+   "status": "real",
+   "what": "Trooper badge: black handcuffs on a trooper-ground disc with chocolate ring, transparent outside the circle",
+   "source": "images/suit-icon-trooper.png"
+  },
+  {
+   "id": "avatar-1",
+   "file": "avatar-1.webp",
+   "width": 192,
+   "height": 192,
+   "bytes": 10538,
+   "status": "real",
+   "what": "Seat 1 avatar: the swagman, singing under the coolibah, one-ink card art on yellow ground, circular with chocolate ring",
+   "source": "AI-Art/waltzing-matilda-verse-1-dark-lines-v3.png"
+  },
+  {
+   "id": "avatar-2",
+   "file": "avatar-2.webp",
+   "width": 192,
+   "height": 192,
+   "bytes": 10390,
+   "status": "real",
+   "what": "Seat 2 avatar: the grinning swagman bagging a jumbuck, one-ink card art on green ground, circular with chocolate ring",
+   "source": "AI-Art/waltzing-matilda-verse-2-dark-lines-v2.png"
+  },
+  {
+   "id": "avatar-3",
+   "file": "avatar-3.webp",
+   "width": 192,
+   "height": 192,
+   "bytes": 9260,
+   "status": "real",
+   "what": "Seat 3 avatar: the squatter on his thoroughbred, one-ink card art on red ground, circular with chocolate ring",
+   "source": "AI-Art/waltzing-matilda-verse-3-dark-lines-v3.png"
+  },
+  {
+   "id": "avatar-4",
+   "file": "avatar-4.webp",
+   "width": 192,
+   "height": 192,
+   "bytes": 9492,
+   "status": "real",
+   "what": "Seat 4 avatar: the swagman's ghost rising from the billabong, one-ink card art on blue ground, circular with chocolate ring",
+   "source": "AI-Art/waltzing-matilda-verse-4-dark-lines-v2.png"
+  },
+  {
+   "id": "avatar-5",
+   "file": "avatar-5.webp",
+   "width": 192,
+   "height": 192,
+   "bytes": 7980,
+   "status": "real",
+   "what": "Seat 5 avatar: the mounted trooper, one-ink card art on trooper ground, circular with chocolate ring",
+   "source": "AI-Art/waltzing-matilda-trooper-dark-lines.png"
+  },
+  {
+   "id": "tucker-bag",
+   "file": "tucker-bag.webp",
+   "width": 192,
+   "height": 192,
+   "bytes": 12104,
+   "status": "real",
+   "what": "Tucker bag icon (grabbed jumbucks in hand): a startled merino looking out of the hessian bag, circular crop with ring",
+   "source": "AI-Art/waltzing-matilda-key-art-main.png"
+  },
+  {
+   "id": "tricks-pile",
+   "file": "tricks-pile.webp",
+   "width": 160,
+   "height": 160,
+   "bytes": 6472,
+   "status": "real",
+   "what": "Tricks-won pile icon: three fanned card backs, transparent background",
+   "source": "AI-Art/waltzing-matilda-card-back-bleed.png"
+  },
+  {
+   "id": "table-texture",
+   "file": "table-texture.webp",
+   "width": 512,
+   "height": 512,
+   "bytes": 4508,
+   "status": "real",
+   "what": "Seamless (mirror-tiled) dark teal engraved-water texture for the table background; tile at 512 px or larger",
+   "source": "AI-Art/waltzing-matilda-billabong-dark-lines.png"
+  },
+  {
+   "id": "favicon",
+   "file": "favicon.png",
+   "width": 64,
+   "height": 64,
+   "bytes": 9533,
+   "status": "real",
+   "what": "Favicon (64 px): the singing swagman's face on wattle yellow, circular",
+   "source": "AI-Art/waltzing-matilda-verse-1-dark-lines-v3.png"
+  },
+  {
+   "id": "card-yellow-1",
+   "file": "cards/card-yellow-1.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 45868,
+   "status": "real",
+   "what": "Card face: Yellow 1 (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-yellow-2",
+   "file": "cards/card-yellow-2.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 46688,
+   "status": "real",
+   "what": "Card face: Yellow 2 (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-yellow-3",
+   "file": "cards/card-yellow-3.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 46876,
+   "status": "real",
+   "what": "Card face: Yellow 3 (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-yellow-4",
+   "file": "cards/card-yellow-4.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 46688,
+   "status": "real",
+   "what": "Card face: Yellow 4 (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-yellow-5",
+   "file": "cards/card-yellow-5.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 46812,
+   "status": "real",
+   "what": "Card face: Yellow 5 (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-yellow-6",
+   "file": "cards/card-yellow-6.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 47060,
+   "status": "real",
+   "what": "Card face: Yellow 6 (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-yellow-7",
+   "file": "cards/card-yellow-7.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 46478,
+   "status": "real",
+   "what": "Card face: Yellow 7 (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-yellow-8",
+   "file": "cards/card-yellow-8.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 47118,
+   "status": "real",
+   "what": "Card face: Yellow 8 (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-yellow-9",
+   "file": "cards/card-yellow-9.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 47072,
+   "status": "real",
+   "what": "Card face: Yellow 9 (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-yellow-10",
+   "file": "cards/card-yellow-10.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 47392,
+   "status": "real",
+   "what": "Card face: Yellow 10 (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-green-1",
+   "file": "cards/card-green-1.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 32408,
+   "status": "real",
+   "what": "Card face: Green 1 (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-green-2",
+   "file": "cards/card-green-2.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 33120,
+   "status": "real",
+   "what": "Card face: Green 2 (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-green-3",
+   "file": "cards/card-green-3.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 33312,
+   "status": "real",
+   "what": "Card face: Green 3 (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-green-4",
+   "file": "cards/card-green-4.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 32774,
+   "status": "real",
+   "what": "Card face: Green 4 (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-green-5",
+   "file": "cards/card-green-5.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 33252,
+   "status": "real",
+   "what": "Card face: Green 5 (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-green-6",
+   "file": "cards/card-green-6.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 33336,
+   "status": "real",
+   "what": "Card face: Green 6 (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-green-7",
+   "file": "cards/card-green-7.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 32838,
+   "status": "real",
+   "what": "Card face: Green 7 (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-green-8",
+   "file": "cards/card-green-8.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 33784,
+   "status": "real",
+   "what": "Card face: Green 8 (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-green-9",
+   "file": "cards/card-green-9.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 33370,
+   "status": "real",
+   "what": "Card face: Green 9 (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-green-10",
+   "file": "cards/card-green-10.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 33694,
+   "status": "real",
+   "what": "Card face: Green 10 (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-red-1",
+   "file": "cards/card-red-1.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 33162,
+   "status": "real",
+   "what": "Card face: Red 1 (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-red-2",
+   "file": "cards/card-red-2.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 34228,
+   "status": "real",
+   "what": "Card face: Red 2 (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-red-3",
+   "file": "cards/card-red-3.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 34108,
+   "status": "real",
+   "what": "Card face: Red 3 (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-red-4",
+   "file": "cards/card-red-4.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 33678,
+   "status": "real",
+   "what": "Card face: Red 4 (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-red-5",
+   "file": "cards/card-red-5.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 34216,
+   "status": "real",
+   "what": "Card face: Red 5 (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-red-6",
+   "file": "cards/card-red-6.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 34270,
+   "status": "real",
+   "what": "Card face: Red 6 (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-red-7",
+   "file": "cards/card-red-7.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 33704,
+   "status": "real",
+   "what": "Card face: Red 7 (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-red-8",
+   "file": "cards/card-red-8.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 34274,
+   "status": "real",
+   "what": "Card face: Red 8 (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-red-9",
+   "file": "cards/card-red-9.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 34360,
+   "status": "real",
+   "what": "Card face: Red 9 (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-red-10",
+   "file": "cards/card-red-10.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 34732,
+   "status": "real",
+   "what": "Card face: Red 10 (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-blue-1",
+   "file": "cards/card-blue-1.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 32716,
+   "status": "real",
+   "what": "Card face: Blue 1 (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-blue-2",
+   "file": "cards/card-blue-2.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 33448,
+   "status": "real",
+   "what": "Card face: Blue 2 (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-blue-3",
+   "file": "cards/card-blue-3.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 33518,
+   "status": "real",
+   "what": "Card face: Blue 3 (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-blue-4",
+   "file": "cards/card-blue-4.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 33458,
+   "status": "real",
+   "what": "Card face: Blue 4 (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-blue-5",
+   "file": "cards/card-blue-5.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 33762,
+   "status": "real",
+   "what": "Card face: Blue 5 (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-blue-6",
+   "file": "cards/card-blue-6.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 34006,
+   "status": "real",
+   "what": "Card face: Blue 6 (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-blue-7",
+   "file": "cards/card-blue-7.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 33182,
+   "status": "real",
+   "what": "Card face: Blue 7 (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-blue-8",
+   "file": "cards/card-blue-8.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 34060,
+   "status": "real",
+   "what": "Card face: Blue 8 (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-blue-9",
+   "file": "cards/card-blue-9.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 33914,
+   "status": "real",
+   "what": "Card face: Blue 9 (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-blue-10",
+   "file": "cards/card-blue-10.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 34028,
+   "status": "real",
+   "what": "Card face: Blue 10 (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-jumbuck-1",
+   "file": "cards/card-jumbuck-1.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 45844,
+   "status": "real",
+   "what": "Card face: Jumbuck 1 (trump) (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-jumbuck-2",
+   "file": "cards/card-jumbuck-2.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 46664,
+   "status": "real",
+   "what": "Card face: Jumbuck 2 (trump) (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-jumbuck-3",
+   "file": "cards/card-jumbuck-3.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 46790,
+   "status": "real",
+   "what": "Card face: Jumbuck 3 (trump) (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-jumbuck-4",
+   "file": "cards/card-jumbuck-4.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 46414,
+   "status": "real",
+   "what": "Card face: Jumbuck 4 (trump) (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-jumbuck-5",
+   "file": "cards/card-jumbuck-5.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 46718,
+   "status": "real",
+   "what": "Card face: Jumbuck 5 (trump) (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-jumbuck-6",
+   "file": "cards/card-jumbuck-6.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 47270,
+   "status": "real",
+   "what": "Card face: Jumbuck 6 (trump) (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-jumbuck-7",
+   "file": "cards/card-jumbuck-7.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 46344,
+   "status": "real",
+   "what": "Card face: Jumbuck 7 (trump) (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-jumbuck-8",
+   "file": "cards/card-jumbuck-8.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 47234,
+   "status": "real",
+   "what": "Card face: Jumbuck 8 (trump) (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-jumbuck-9",
+   "file": "cards/card-jumbuck-9.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 47248,
+   "status": "real",
+   "what": "Card face: Jumbuck 9 (trump) (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-jumbuck-10",
+   "file": "cards/card-jumbuck-10.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 47498,
+   "status": "real",
+   "what": "Card face: Jumbuck 10 (trump) (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-jumbuck-11",
+   "file": "cards/card-jumbuck-11.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 46598,
+   "status": "real",
+   "what": "Card face: Jumbuck 11 (trump) (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-jumbuck-12",
+   "file": "cards/card-jumbuck-12.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 47452,
+   "status": "real",
+   "what": "Card face: Jumbuck 12 (trump) (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  },
+  {
+   "id": "card-trooper",
+   "file": "cards/card-trooper.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 34344,
+   "status": "real",
+   "what": "Card face: Trooper (all three are the same art) (portrait, rounded corners transparent, index in all four corners)",
+   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+  }
+ ]
+}
