@@ -103,7 +103,7 @@ const overflow = (page) => page.evaluate(() => document.documentElement.scrollWi
 
 /**
  * One human decision, whatever it is: a cover, a reckoning, the grab step (grab twice in three, so
- * sheep get caught) or a card (every fifth play a Trooper if one may be played). Returns what it did.
+ * sheep get caught) or a card (every fifth play a 1, a Trooper, if one may be played). Returns what it did.
  */
 async function humanStep(page, stats) {
   if (await page.locator('.end--game').count()) return 'end';
@@ -138,7 +138,7 @@ async function humanStep(page, stats) {
     }
     if (await page.locator('.hand .card__hint').count()) stats.hints++;
     let target = legal.first();
-    const trooper = page.locator('.hand .card--trooper.is-legal');
+    const trooper = page.locator('.hand .card.is-trooper.is-legal');
     stats.plays++;
     if (stats.plays % 5 === 0 && await trooper.count()) { target = trooper.first(); stats.trooperPlays++; }
     if (!(await tryClick(target))) { stats.plays--; return 'retry'; }
@@ -173,17 +173,17 @@ async function playHuman(page, limitMs = 170000) {
   check('landing: hero art loaded', await page.$eval('.hero__img', (i) => i.complete && i.naturalWidth > 100));
   const href = await page.getAttribute('a[data-action=rulebook]', 'href');
   const r = await page.request.get(BASE + href);
-  check('landing: rule book PDF link works', href === 'rules/waltzing-matilda-rule-book-v4.pdf' && r.status() === 200 && (await r.body()).slice(0, 4).toString() === '%PDF');
+  check('landing: rule book PDF link works', href === 'rules/waltzing-matilda-rule-book-v7.pdf' && r.status() === 200 && (await r.body()).slice(0, 4).toString() === '%PDF');
   check('landing: Playtest rules collapsed, no note', !(await page.$eval('#rules-panel', (d) => d.open)) && !(await page.isVisible('#rules-note')));
   await page.evaluate(() => { document.getElementById('rules-panel').open = true; });
   const rows = await page.locator('.rule:visible').count();
-  check('landing: one visible switch per VARIANTS row (6 at four players, the 2-player one hidden)', rows === 6, `${rows}`);
+  check('landing: one visible switch per VARIANTS row (5 at four players, the 2-player one hidden)', rows === 5, `${rows}`);
   await page.selectOption('select[name="rule-BANK"]', '2');
   check('landing: a non-standard switch shows the visible note', await page.isVisible('#rules-note') && /Non-standard rules are on \(bank-2\)/.test(await page.textContent('#rules-note')));
   await page.click('[data-action=reset-rules]');
   check('landing: Standard rules resets and clears the note', !(await page.isVisible('#rules-note')) && (await page.inputValue('select[name="rule-BANK"]')) === '1');
   await page.check('input[name=players][value="2"]');
-  check('landing: 2 players shows 2 seats and the 2-player-only switch', (await page.locator('.seatform:visible').count()) === 2 && (await page.locator('.rule:visible').count()) === 7);
+  check('landing: 2 players shows 2 seats and the 2-player-only switch', (await page.locator('.seatform:visible').count()) === 2 && (await page.locator('.rule:visible').count()) === 6);
   await page.check('input[name=players][value="5"]');
   check('landing: 5 players shows 5 seats', (await page.locator('.seatform:visible').count()) === 5);
   const og = await page.$eval('meta[property="og:url"]', (m) => m.content);
@@ -205,7 +205,7 @@ async function playHuman(page, limitMs = 170000) {
   check('4p: seats round the table with tricks, banked sheep and tucker bag readable for all', (await page.locator('.seat').count()) === 4 && (await page.locator('.seat .schip--tricks').count()) === 4 && (await page.locator('.seat .schip--bag').count()) === 4);
   check('4p: the Billabong, the face-up jumbuck, the pile and the trooper line are on the table', (await page.locator('.billabong__img').count()) === 1 && (await page.locator('.drink').count()) === 1 && (await page.locator('.billabong__count').count()) === 1 && (await page.locator('.tslot').count()) === 3);
   check('4p: the price of a caught sheep is stated', /A caught sheep costs 1 point now/.test(await page.textContent('.troopers__price')));
-  check('4p: ten cards in the hand, sorted by suit', (await page.locator('.hand .card').count()) === 10 && (await page.locator('.hand .card--trooper').count()) <= 3);
+  check('4p: ten cards in the hand, sorted by suit', (await page.locator('.hand .card').count()) === 10 && (await page.locator('.hand .card.is-trooper').count()) <= 4);
   // cards in hand: a big number on every seat, no old "N in hand" line, no removed captions
   {
     const counts = await page.$$eval('.seat', (els) => els.map((e) => [Number(e.dataset.seat), e.querySelector('.seat__cardsnum') && e.querySelector('.seat__cardsnum').textContent]));
@@ -225,7 +225,7 @@ async function playHuman(page, limitMs = 170000) {
     check('4p: playing a card lowers your cards-in-hand number', (await page.textContent('.area-me .seat__cardsnum')) === '9');
   }
   const s = await playHuman(page);
-  check('4p: human plays, grabs and leaves, and the game ends', s.plays >= 30 && s.grabbed >= 2 && (await page.locator('.end--game').count()) === 1, JSON.stringify(s));
+  check('4p: human plays, grabs and leaves, and the game ends', s.plays >= 15 && s.grabbed >= 2 && (await page.locator('.end--game').count()) === 1, JSON.stringify(s));
   check('4p: every hand end showed the reckoning (4)', s.summaries === 4, `${s.summaries}`);
   check('4p: the grab step is a clear Grab / Leave it choice with the risk', s.grabSteps >= 3 && s.left >= 1, JSON.stringify(s));
   check('4p: a Trooper was played from the hand', s.trooperPlays >= 1, `${s.trooperPlays}`);
@@ -247,20 +247,23 @@ async function playHuman(page, limitMs = 170000) {
 
 // ---------- a grab decision and a reckoning, screenshotted ----------
 {
+  let shotGrab = false; let shotReck = false; let warned = false;
+  // The human may win no trick in a short game (hands now end as soon as the Troopers do), so try a few deals.
+  for (let seed = 11; seed < 17 && !(shotGrab && shotReck); seed++) {
   const page = await newPage();
-  await setup(page, { names: ['Mia'], q: 'seed=11', delay: 40 });
+  await setup(page, { names: ['Mia'], q: `seed=${seed}`, delay: 40 });
   await page.waitForSelector('.hand .card.is-legal');
   const stats = { plays: 0, covers: 0, coverLeaks: 0, grabCovers: 0, summaries: 0, illegalTried: 9, tooltipMatches: 0, hints: 0, grabSteps: 0, grabbed: 0, left: 0, grabWarnings: 0, trooperPlays: 0 };
-  let shotGrab = false; let shotReck = false; let warned = false;
   const t0 = Date.now();
   while (Date.now() - t0 < 100000 && !(shotGrab && shotReck)) {
     if (!shotReck && await page.locator('#continue').count()) { await shot(page, 'reckoning-1280', false); shotReck = true; check('reckoning: a score row per player, the quote and the price', (await page.locator('.summary tbody tr').count()) === 4 && /tucker bag/.test(await page.textContent('.end--hand .quote')) && /costs \d points?/.test(await page.textContent('.end--hand .end__lead'))); }
     if (!shotGrab && await page.locator('.grab').count()) { await shot(page, 'grab-1280'); shotGrab = true; check('grab: two options (Grab and Leave it), each with its consequence', (await page.locator('.gopt').count()) === 2 && (await page.locator('.gopt__text').count()) === 2); }
     if ((await humanStep(page, stats)) === 'end') break;
   }
+  await page.close();
+  }
   void warned;
   check('screenshots of a grab decision and a reckoning were taken', shotGrab && shotReck);
-  await page.close();
 }
 
 // ---------- every registered level, and 2 / 3 / 5 players ----------
@@ -339,9 +342,9 @@ for (const level of levels.filter((l) => l !== 'easy')) {
 // ---------- non-standard variants ----------
 {
   const page = await newPage();
-  await setup(page, { players: 3, types: ['human', 'easy', 'easy'], rules: { BANK: '2', PENALTY: 'flat-2', DRINKING: '2', TROOPER_PLAY: 'void' }, q: 'seed=6' });
+  await setup(page, { players: 3, types: ['human', 'easy', 'easy'], rules: { BANK: '2', PENALTY: 'flat-2', DRINKING: '2', HAND_END: 'all-clear' }, q: 'seed=6' });
   await page.waitForSelector('.hand .card.is-legal');
-  check('variant: a visible flag says the rules are non-standard', /Non-standard rules: pen-flat-2\+bank-2\+drink-2\+tplay-void/.test(await page.textContent('.rules-flag')));
+  check('variant: a visible flag says the rules are non-standard', /Non-standard rules: pen-flat-2\+bank-2\+drink-2\+end-all-clear/.test(await page.textContent('.rules-flag')));
   check('variant: two sheep drink at the Billabong and the price is flat', (await page.locator('.drink').count()) === 2 && /costs 2 points now/.test(await page.textContent('.troopers__price')));
   await playHuman(page);
   check('variant: the game ends and the end screen names the rules', (await page.locator('.end--game').count()) === 1 && /Non-standard rules were on/.test(await page.textContent('.end__rules')));
@@ -390,7 +393,7 @@ for (const level of levels.filter((l) => l !== 'easy')) {
     if (await page.locator('.trick__msg.is-banner').count()) sawBanner = true;
     if (await page.locator('.grab').count()) { await tryClick(page.locator('.grab .btn[data-type=grab]').first()); continue; }
     if (await page.locator('#continue').count()) { await tryClick(page.locator('#continue')); continue; }
-    const trooper = page.locator('.hand .card--trooper.is-legal');
+    const trooper = page.locator('.hand .card.is-trooper.is-legal');
     const legal = page.locator('.hand .card.is-legal');
     if (await trooper.count()) await tryClick(trooper.first());
     else if (await legal.count()) await tryClick(legal.first());

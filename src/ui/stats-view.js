@@ -11,15 +11,19 @@ const LEVEL_LABEL = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
 const pct = (n, d) => (d ? `${Math.round((100 * n) / d)}%` : '-');
 const num = (x, dp = 1) => (x === null || x === undefined || Number.isNaN(x) ? '-' : x.toFixed(dp));
 const small = (n) => (n < 10 ? ' <span class="st__small" title="Fewer than 10 games: treat with care">(small sample)</span>' : '');
-const codeLabel = (c) => (c === 'std' ? 'Standard rules' : c);
+// 'v1-<code>' = a game played before 23/11/2026, when three separate Troopers were dealt: the old rules.
+const codeLabel = (c) => {
+  if (typeof c === 'string' && c.startsWith('v1-')) return `${c === 'v1-std' ? 'Standard rules' : c.slice(3)} (old rules)`;
+  return c === 'std' ? 'Standard rules' : c;
+};
 
 function table(head, rows) {
   return `<div class="st__scroll"><table class="st__table"><thead><tr>${head.map((h) => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
 }
 
 function filterHtml(s) {
-  if (s.codes.length < 2) return '';
-  const opts = [`<option value="all"${s.filter === 'all' ? ' selected' : ''}>All games (${s.allTotal})</option>`]
+  if (s.codes.length < 2 && !s.oldTotal) return '';
+  const opts = [`<option value="all"${s.filter === 'all' ? ' selected' : ''}>All games (${s.currentTotal})</option>`]
     .concat(s.codes.map((c) => `<option value="${esc(c.code)}"${s.filter === c.code ? ' selected' : ''}>${esc(codeLabel(c.code))} (${c.games})</option>`));
   return `<label class="st__filter">Show rules <select data-action="stats-filter" aria-label="Show games played under these rules">${opts.join('')}</select></label>`;
 }
@@ -32,6 +36,10 @@ export function statsHtml(data, filter = 'all') {
     return '<div class="st"><p class="st__empty">No games recorded yet. Finish a game and your results will appear here. They are kept in this browser only.</p></div>';
   }
   if (filter !== 'all' && !s.codes.some((c) => c.code === filter)) s = summarise(games, 'all');
+  if (!s.total && s.filter === 'all') {
+    // Only games from before the Troopers changed (old rules) are stored: they are never blended into the headline figures.
+    return `<div class="st"><p class="st__empty">No games recorded yet under the current rules (the 1s are the Troopers). ${s.oldTotal} earlier game${s.oldTotal === 1 ? '' : 's'} played under the old rules ${s.oldTotal === 1 ? 'is' : 'are'} kept and can be chosen below. They are kept in this browser only.</p>${filterHtml(s)}</div>`;
+  }
 
   const kindRows = KINDS.filter((k) => s.byKind[k].seats).map((k) => {
     const t = s.byKind[k];
@@ -61,7 +69,7 @@ export function statsHtml(data, filter = 'all') {
     <h3>Scores by player count</h3>
     ${table(['Players', 'Games', 'Avg score per hand', 'Avg margin', 'Avg winning score'], playerRows)}
     <h3>Sheep and Troopers</h3>
-    <p class="st__muted">Over ${sh.hands} hand${sh.hands === 1 ? '' : 's'}: the third Trooper ended <b>${sh.trooperEnds}</b> (${pct(sh.trooperEnds, sh.hands)}); <b>${sh.grabbed}</b> jumbucks grabbed; <b>${sh.caught}</b> caught (${num(sh.hands ? sh.caught / sh.hands : null)} a hand).${small(s.total)}</p>
+    <p class="st__muted">Over ${sh.hands} hand${sh.hands === 1 ? '' : 's'}: the Troopers ended <b>${sh.trooperEnds}</b> (${pct(sh.trooperEnds, sh.hands)}); <b>${sh.grabbed}</b> jumbucks grabbed; <b>${sh.caught}</b> caught (${num(sh.hands ? sh.caught / sh.hands : null)} a hand).${small(s.total)}</p>
     <h3>Ties and the tiebreak</h3>
     <p class="st__muted">The tiebreak is most points in the last hand; if that is level too, the win is shared.</p>
     <p>Level on the top total: <b>${t.tied}</b> of ${t.games} (${pct(t.tied, t.games)}). Tiebreak decided it: <b>${t.tiebreak}</b> (${pct(t.tiebreak, t.games)}). Win shared: <b>${t.shared}</b> (${pct(t.shared, t.games)}).${small(t.games)}</p>

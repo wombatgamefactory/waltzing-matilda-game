@@ -12,49 +12,39 @@
 //   { type: 'keep' }          phase 'grab' under V7 hidden: keep the Jumbuck you looked at (RV7.2)
 //   { type: 'return' }        phase 'grab' under V7 hidden: slide it under the pile
 //
-// The three Troopers are identical (R1.5): getValidActions offers ONE Trooper action (the
-// lowest-numbered Trooper in hand), but applyAction accepts any Trooper the seat holds.
+// A Trooper is the 1 of a camp suit (R1.8) and an ordinary card of that suit under normal must-follow
+// (R4.6): every card is its own action; nothing is merged.
 
 import { SUIT_NAMES, JUMBUCK } from './rules.js';
-import { cardSuit, cardValue, cardName, listCardNames, isJumbuck, isTrooper, isCamp } from './cards.js';
+import { cardSuit, cardValue, cardName, listCardNames, isJumbuck, isCamp } from './cards.js';
 
 /**
- * Every card of `hand` that may be played now (R4.1-R4.9, RV5), Troopers NOT merged.
+ * Every card of `hand` that may be played now (R4.1-R4.9).
+ *   leading (ledSuit null): any camp card (a 1 included); only a hand with no camp card may lead a Jumbuck (R4.2, R4.3);
+ *   following: the cards of the led suit if there are any (a 1 of the led suit counts), else any card in hand (R4.6, R4.9).
  * @param {string[]} hand
  * @param {string|null} ledSuit   the led suit ('yellow' ... 'blue' | 'jumbuck'), or null in a lead position (R4.1)
- * @param {string} [trooperPlay]  V5 TROOPER_PLAY: 'any' | 'void'
  */
-export function playableCards(hand, ledSuit, trooperPlay = 'any') {
+export function playableCards(hand, ledSuit) {
   if (ledSuit === null) {
     const camp = hand.filter(isCamp);
-    if (camp.length) return camp; // R4.2: lead a camp card (R4.5 for later lead positions)
-    const jumb = hand.filter(isJumbuck);
-    if (jumb.length) return jumb; // R4.3: no camp card -> a Jumbuck must be led
-    return [...hand]; // only Troopers (R4.4)
+    if (camp.length) return camp; // R4.2: lead a camp card
+    return [...hand]; // R4.3: no camp card, so the hand is all Jumbucks: any of them
   }
   const follow = hand.filter((c) => cardSuit(c) === ledSuit);
-  if (follow.length) {
-    if (trooperPlay === 'void') return follow; // RV5.2
-    return [...follow, ...hand.filter(isTrooper)]; // R4.6, R4.8: follow or a Trooper
-  }
-  return [...hand]; // R4.9: void, anything
+  if (follow.length) return follow; // R4.6: follow suit; a 1 of the led suit follows, a 1 of another suit may not be played
+  return [...hand]; // R4.9: void, anything (a Jumbuck, a 1 of any suit, any camp card)
 }
 
-/** playableCards with the identical Troopers merged into one (the lowest id held). */
-export function legalCards(hand, ledSuit, trooperPlay = 'any') {
-  const cards = playableCards(hand, ledSuit, trooperPlay);
-  const out = [];
-  let trooper = false;
-  for (const c of cards) {
-    if (isTrooper(c)) { if (trooper) continue; trooper = true; }
-    out.push(c);
-  }
-  return out;
+/** Kept for callers of the old merged list: every playable card is its own action now. */
+export function legalCards(hand, ledSuit) {
+  return playableCards(hand, ledSuit);
 }
 
 /**
- * The winner of a (possibly partial) trick (R4.11-R4.14): the highest Jumbuck, else the highest
- * card of the led suit; Troopers are ignored. Null when no non-Trooper card was played.
+ * The winner of a (possibly partial) trick (R4.11-R4.13): the highest Jumbuck, else the highest card of
+ * the led suit. A Trooper (a 1) is an ordinary card: if it is the highest of the led suit and no Jumbuck
+ * is played, it wins. Null only for an empty trick (a started trick always has the led card as candidate).
  * @param {{seat:number, card:string}[]} plays in play order
  * @param {string|null} ledSuit
  * @returns {{ index:number, seat:number, card:string, byJumbuck:boolean } | null}
@@ -63,7 +53,6 @@ export function trickWinner(plays, ledSuit) {
   let best = -1;
   let bestKey = -1;
   plays.forEach((p, i) => {
-    if (isTrooper(p.card)) return;
     let key;
     if (isJumbuck(p.card)) key = 100 + cardValue(p.card); // R4.11: any Jumbuck beats any camp card
     else if (cardSuit(p.card) === ledSuit) key = cardValue(p.card);
@@ -89,7 +78,7 @@ function grabActions(drinking, hidden) {
  * @param {string[]} drinking  the face-up Jumbucks
  */
 function actionsFor(phase, hand, trick, rules, drinking) {
-  if (phase === 'play') return legalCards(hand, trick ? trick.ledSuit : null, rules.TROOPER_PLAY).map((card) => ({ type: 'play', card }));
+  if (phase === 'play') return playableCards(hand, trick ? trick.ledSuit : null).map((card) => ({ type: 'play', card }));
   if (phase === 'grab') return grabActions(drinking, rules.THIRD_TWIST === 'hidden');
   return [];
 }
@@ -114,17 +103,12 @@ export function getPlayBlockReason(state, seat, card) {
   const hand = state.hands[seat];
   if (!hand.includes(card)) return `You do not hold ${typeof card === 'string' && card.includes('-') ? cardName(card) : JSON.stringify(card)}.`;
   const led = state.trick ? state.trick.ledSuit : null;
-  const ok = playableCards(hand, led, state.rules.TROOPER_PLAY);
+  const ok = playableCards(hand, led);
   if (ok.includes(card)) return null;
-  if (led === null) {
-    if (hand.some(isCamp)) return 'Lead a camp card: you may lead a Jumbuck or a Trooper only if that is all you hold.'; // R4.2
-    return 'With no camp card left you must lead a Jumbuck; a Trooper may be led only from a hand of Troopers.'; // R4.3
-  }
+  if (led === null) return 'Lead a camp card: you may lead a Jumbuck only if you hold nothing else.'; // R4.2
   const follow = hand.filter((c) => cardSuit(c) === led);
   const what = led === JUMBUCK ? 'Jumbucks were led' : `${SUIT_NAMES[led]} was led`;
-  if (isTrooper(card)) return `${what} and you can follow: under the playtest rule a Trooper may be played only when you cannot follow.`; // RV5.2
-  const orTrooper = state.rules.TROOPER_PLAY === 'any' && hand.some(isTrooper) ? ' (or play a Trooper)' : '';
-  return `You must follow suit: ${what}, and you hold ${listCardNames(follow)}${orTrooper}.`; // R4.6
+  return `You must follow suit: ${what}, and you hold ${listCardNames(follow)}.`; // R4.6
 }
 
 /** Why an action object is refused, or null. */

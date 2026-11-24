@@ -104,7 +104,7 @@ export const rulesSets = () => {
   const sets = [];
   for (const def of VARIANTS) for (const value of def.values) if (value !== def.default) sets.push({ label: `${def.name}=${value}`, rules: { [def.name]: value }, onlyFor: def.onlyFor || null });
   sets.push(
-    { label: 'flat-2+bank-2+void+all-clear', rules: { PENALTY: 'flat-2', BANK: '2', TROOPER_PLAY: 'void', HAND_END: 'all-clear' }, onlyFor: null },
+    { label: 'flat-2+bank-2+all-clear', rules: { PENALTY: 'flat-2', BANK: '2', HAND_END: 'all-clear' }, onlyFor: null },
     { label: 'third-4+drink-2', rules: { PENALTY: 'third-4', DRINKING: '2' }, onlyFor: null },
     { label: 'hidden+bank-2+all-clear', rules: { THIRD_TWIST: 'hidden', BANK: '2', HAND_END: 'all-clear' }, onlyFor: null },
     { label: 'hidden+jumb-6', rules: { THIRD_TWIST: 'hidden', JUMBUCKS: '6' }, onlyFor: [2] },

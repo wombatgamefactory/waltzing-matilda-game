@@ -9,7 +9,7 @@
 //     change its answers.
 //   - `offered: false` keeps a bot out of the UI's seat menus (simulator archetypes).
 //
-// Levels: 'easy' (random.js), 'medium' (smart.js, port of the Python SmartBot), 'hard' (hard.js,
+// Levels: 'easy' (random.js), 'medium' (smart.js, the heuristic swagman), 'hard' (hard.js,
 // determinised Monte Carlo with Medium rollouts) and the simulator-only archetypes 'always-grab',
 // 'never-grab' and 'naive' (archetypes.js, offered: false; import them with getBot(id) or list them
 // with botLevels()).

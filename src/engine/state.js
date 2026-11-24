@@ -15,18 +15,18 @@
 
 import { CONSTANTS, resolveVariants, rulesCode, deriveParams } from './rules.js';
 import { makeRng, rngInt, shuffle } from './rng.js';
-import { campDeck, jumbuckDeck, trooperDeck, sortCards, isCard, isCamp, isTrooper } from './cards.js';
+import { campDeck, jumbuckDeck, sortCards, isCard, isCamp } from './cards.js';
 
 const filled = (n, f) => Array.from({ length: n }, f);
 
 export function emptyMeasures(n) {
   return {
     hands: 0, // completed hands
-    tricks: 0, // completed tricks with a winner (R8.6 tricksPlayed, Python stats["tricks"])
-    noWinnerTricks: 0, // tricks of Troopers only (R4.14)
+    tricks: 0, // completed tricks (every trick has a winner, R4.13)
+    noWinnerTricks: 0, // always 0 now: every trick has a winner (R4.13); kept for the record's shape (R8.6)
     jumbuckTricks: 0, // tricks won by a Jumbuck
     leaderWins: 0, // tricks won by their leader
-    trooperEnds: 0, // hands ended by the third Trooper (R7.2 reason 'troopers')
+    trooperEnds: 0, // hands ended by a line of three or more (R7.2 reason 'troopers')
     outEnds: 0, // hands ended by a player running out (reason 'out')
     sheepGrabbed: 0, // Jumbucks grabbed (counted at hand end, so V7 hidden leaks nothing mid-hand)
     sheepCaught: 0, // Jumbucks caught at reckonings
@@ -51,9 +51,9 @@ function checkDeal(deal, state) {
   const all = deal.hands.flat();
   if (all.some((c) => !isCard(c))) throw new Error('A fixed deal holds a card that is not in the deck');
   if (new Set(all).size !== all.length) throw new Error('A fixed deal contains a card twice');
-  if (all.filter(isTrooper).length !== params.troopers) throw new Error('A fixed deal must deal all three Troopers (R3.3)');
-  if (all.filter(isCamp).length !== params.campDealt) throw new Error(`A fixed deal must deal ${params.campDealt} camp cards (R3.3)`);
-  if (all.length !== all.filter(isCamp).length + params.troopers) throw new Error('No Jumbuck is ever dealt (R3.1)');
+  // R3.3: every dealt card is a camp card; any number of 1s (0 to 4) is valid. No Jumbuck is ever dealt (R3.1).
+  if (all.some((c) => !isCamp(c))) throw new Error('No Jumbuck is ever dealt (R3.1)');
+  if (all.length !== params.campDealt) throw new Error(`A fixed deal must deal ${params.campDealt} camp cards (R3.3)`);
   const pile = deal.pile || null;
   if (pile) {
     const want = jumbuckDeck(params.jumbucks);
@@ -84,12 +84,11 @@ export function dealHand(state, events) {
     state.out = campDeck().filter((c) => !dealt.has(c));
     pile = fixed.pile ? [...fixed.pile] : shuffle(state.rng, jumbuckDeck(params.jumbucks));
   } else {
-    // R3.3, R3.5: set aside n*k - 3 random camp cards, shuffle the Troopers in, deal k each
-    // from the seat left of the dealer; the rest of the camp cards are out unseen (R3.6).
+    // R3.3, R3.5: one shuffle of the 40 camp cards (the 1s are Troopers among them); the first n*k are dealt,
+    // k each from the seat left of the dealer; the rest are out unseen (R3.6). Then the Jumbuck pile is shuffled.
     const camp = shuffle(state.rng, campDeck());
-    const deck = shuffle(state.rng, [...camp.slice(0, params.campDealt), ...trooperDeck()]);
     packets = filled(n, () => []);
-    for (let i = 0; i < n; i++) packets[(state.dealer + 1 + i) % n] = deck.slice(i * k, (i + 1) * k);
+    for (let i = 0; i < n; i++) packets[(state.dealer + 1 + i) % n] = camp.slice(i * k, (i + 1) * k);
     state.out = camp.slice(params.campDealt);
     pile = shuffle(state.rng, jumbuckDeck(params.jumbucks)); // R3.1, R3.2: afresh every hand
   }
@@ -146,7 +145,7 @@ export function startGame(opts = {}) {
 
   const state = {
     kind: 'game',
-    schema: 1,
+    schema: 2,
     seed: String(seed),
     n,
     rules,

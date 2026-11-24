@@ -6,7 +6,7 @@
 
 import { createController, MAX_BOT_FAILURES } from '../src/ui/controller.js';
 import { registerBot, getBot } from '../src/bots/index.js';
-import { makeRng, rngPick, isTrooper } from '../src/engine/index.js';
+import { makeRng, rngPick } from '../src/engine/index.js';
 import { suite, conservation } from './lib.mjs';
 
 const { check, done } = suite('controller');
@@ -16,7 +16,7 @@ function humanTurn(ctl, rng, stats) {
   const legal = ctl.legalActions();
   if (ctl.state.phase === 'play') {
     const hand = ctl.state.hands[ctl.toAct()];
-    const illegal = hand.find((c) => !legal.some((a) => a.card === c) && !(isTrooper(c) && legal.some((a) => isTrooper(a.card))));
+    const illegal = hand.find((c) => !legal.some((a) => a.card === c));
     if (illegal) {
       const res = ctl.play({ type: 'play', card: illegal });
       if (!res.ok && res.error) stats.refusalMessages++;

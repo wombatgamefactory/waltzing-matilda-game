@@ -1,10 +1,10 @@
 // archetypes.js - the simulator-only reference bots (offered: false, never in the UI menus).
-// They are the Python SmartBot with a different grab or trooper mode, through the same decision
+// They are Medium with a different grab or trooper mode, through the same decision
 // functions as Medium (smart.js), so each differs from Medium in exactly one habit:
 //
-//   always-grab  grabs every sheep on offer (Python SmartBot('always')); Troopers as Medium.
-//   never-grab   never grabs (Python SmartBot('never')); Troopers as Medium.
-//   naive        grabs everything and plays a Trooper at the first chance (Python SmartBot('always', 'early')).
+//   always-grab  grabs every sheep on offer; Troopers as Medium.
+//   never-grab   never grabs; Troopers as Medium.
+//   naive        grabs everything and never holds a 1 back (it always wants a Trooper on the line).
 //
 // Under the hidden tucker bag (V7) "grab" means keep the Jumbuck looked at and "never" means return it.
 

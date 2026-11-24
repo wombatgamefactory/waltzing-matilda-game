@@ -8,7 +8,7 @@
 
 import { SUIT_NAMES, cardSuit, cardName, isTrooper, isJumbuck, penaltyPerSheep, describeAction } from '../engine/index.js';
 import { esc, img, cardImg, cardBackImg, badgeImg, iconImg, avatarId } from './assets.js';
-import { turnPrompt, waitingText, winnerBanner, tiebreakText, grabHintText, grabWarning, points } from './text.js';
+import { turnPrompt, waitingText, winnerBanner, tiebreakText, grabHintText, grabWarning, points, playName } from './text.js';
 
 export { esc };
 
@@ -113,7 +113,7 @@ export function billabongHtml(vm) {
   const left = b.pileCount === null ? null : b.pileCount;
   const pile = left === 0
     ? '<div class="billabong__pile is-empty" title="No jumbucks face down"><span class="billabong__slot"></span></div>'
-    : `<div class="billabong__pile" title="${left === null ? 'Jumbucks wait face down (the count is hidden)' : plural(left, 'jumbuck', 'jumbucks') + ' face down on the Billabong'}">${cardBackImg('billabong__back')}<b class="billabong__count">${left === null ? '?' : left}</b></div>`;
+    : `<div class="billabong__pile" title="${left === null ? 'Jumbucks wait face down (the count is hidden)' : plural(left, 'jumbuck', 'jumbucks') + ' face down on the Billabong'}">${cardBackImg('billabong__back', true)}<b class="billabong__count">${left === null ? '?' : left}</b></div>`;
   const drinking = b.drinking.map((c) => `<li class="drink" data-drink="${c}" title="${esc(cardName(c))} is drinking: the trick winner may grab it">${cardImg(c, { alt: cardName(c) })}</li>`).join('');
   // No visible caption (removed 04/11/2026): the same information is the accessible label of the scene.
   let label;
@@ -137,16 +137,25 @@ function listNames(cards) {
 export function trooperHtml(vm) {
   const b = vm.board;
   const price = penaltyPerSheep(b.rules, b.line, null);
-  const arrived = b.fx && b.fx.trooper ? b.fx.trooper : 0;
-  const slots = Array.from({ length: b.troopers }, (_, i) => {
+  const toEnd = b.troopersToEnd;
+  const added = b.fx && b.fx.troopersAdded ? b.fx.troopersAdded : 0;
+  const cards = b.lineCards || [];
+  // Three slots: the third Trooper ends the hand. A fourth slot appears only when a line of 4 actually happens (two 1s landing together).
+  const count = Math.max(toEnd, b.line);
+  const slots = Array.from({ length: count }, (_, i) => {
     const filled = i < b.line;
-    return `<li class="tslot${filled ? ' is-filled' : ''}${arrived === i + 1 ? ' fx-arrive' : ''}" title="${filled ? `Trooper ${i + 1} has ridden up` : `Trooper ${i + 1} not yet played`}">${iconImg('trooper', 'tslot__icon')}<span class="tslot__n">${i + 1}</span></li>`;
+    const card = cards[i];
+    const suit = card ? cardSuit(card) : '';
+    const fresh = added > 0 && filled && i >= b.line - added;
+    const title = filled ? `Trooper ${i + 1} has ridden up${card ? `: ${cardName(card)}` : ''}` : `Trooper ${i + 1} not yet played`;
+    return `<li class="tslot${filled ? ' is-filled' : ''}${suit ? ` tslot--${suit}` : ''}${i >= toEnd ? ' tslot--extra' : ''}${fresh ? ' fx-arrive' : ''}" title="${esc(title)}">${iconImg('trooper', 'tslot__icon')}<span class="tslot__n">${i + 1}</span></li>`;
   }).join('');
-  return `<div class="troopers" aria-label="Trooper line: ${b.line} of ${b.troopers}">
+  const note = b.line > toEnd ? `${plural(b.line, 'Trooper', 'Troopers')} on the line: the hand is over.` : b.line === toEnd ? 'The third Trooper has ridden up: the hand is over.' : 'The third Trooper ends the hand. Every 1 is a Trooper.';
+  return `<div class="troopers" aria-label="${b.line > toEnd ? `Trooper line: ${b.line} Troopers` : `Trooper line: ${b.line} of ${toEnd}`}">
     <p class="troopers__title">Trooper line</p>
     <ol class="tline">${slots}</ol>
     <p class="troopers__price">A caught sheep costs <b>${esc(points(price))}</b> now.</p>
-    <p class="troopers__note">The third Trooper ends the hand.</p>
+    <p class="troopers__note">${esc(note)}</p>
   </div>`;
 }
 
@@ -156,26 +165,24 @@ export function trickHtml(vm) {
   const t = b.trick;
   const startSeat = t ? t.leader : (b.toAct !== null ? b.toAct : 0);
   const order = t ? t.seats : Array.from({ length: b.n }, (_, k) => (startSeat + k) % b.n).filter((s) => !b.handCounts || b.handCounts[s] > 0);
-  let firstCamp = -1;
-  if (t) firstCamp = t.plays.findIndex((p) => !isTrooper(p.card));
   const slots = order.map((s) => {
     const idx = t ? t.plays.findIndex((x) => x.seat === s) : -1;
     const p = idx >= 0 ? t.plays[idx] : null;
     if (!p) return `<li class="tplay tplay--empty"><span class="tplay__slot"></span><span class="tplay__who">${esc(names[s])}</span></li>`;
     const win = t.winner === s;
     const tags = [];
+    if (idx === 0) tags.push('led');
     if (isTrooper(p.card)) tags.push('Trooper');
-    else if (idx === firstCamp) tags.push('led');
     if (p.trump) tags.push('trump');
     if (win) tags.push('wins');
-    return `<li class="tplay${win ? ' is-winner' : ''}${p.trump ? ' is-trump' : ''}${isTrooper(p.card) ? ' is-trooper' : ''}${t.winner !== null && !win ? ' is-lost' : ''}"><span class="tplay__card">${cardImg(p.card, { alt: cardName(p.card) })}</span><span class="tplay__who">${esc(names[s])}</span><span class="tplay__tags">${tags.map((x) => `<i class="mark mark--${x.toLowerCase()}">${x}</i>`).join('')}</span></li>`;
+    return `<li class="tplay${win ? ' is-winner' : ''}${p.trump ? ' is-trump' : ''}${isTrooper(p.card) ? ' is-trooper' : ''}${t.winner !== null && !win ? ' is-lost' : ''}"><span class="tplay__card">${cardImg(p.card, { alt: playName(p.card) })}</span><span class="tplay__who">${esc(names[s])}</span><span class="tplay__tags">${tags.map((x) => `<i class="mark mark--${x.toLowerCase()}">${x}</i>`).join('')}</span></li>`;
   }).join('');
   let title;
   if (!t) title = `Trick ${b.trickNo + 1}`;
   else if (t.ledSuit) title = `Trick ${t.n} &middot; <span class="led led--${t.ledSuit}">${badgeImg(t.ledSuit, 'led__badge')}${esc(t.ledSuit === 'jumbuck' ? 'Jumbucks led' : `${SUIT_NAMES[t.ledSuit]} led`)}</span>`;
-  else title = `Trick ${t.n} &middot; <span class="led">no suit set yet</span>`;
+  else title = `Trick ${t.n}`;
   let banner = b.banner;
-  if (!banner && t && t.done) banner = { winner: t.winner, card: t.winningCard, jumbucks: t.jumbucks, byJumbuck: t.byJumbuck };
+  if (!banner && t && t.done) banner = { winner: t.winner, card: t.winningCard, jumbucks: t.jumbucks, byJumbuck: t.byJumbuck, troopers: t.plays.filter((p) => isTrooper(p.card)).length, line: b.line };
   let msg = '';
   if (banner) msg = winnerBanner(banner, names);
   else if (!t) msg = b.toAct !== null && b.phase === 'play' ? `${names[b.toAct]} ${youName(names[b.toAct]) ? 'lead' : 'leads'} the next trick.` : '';
@@ -209,7 +216,10 @@ export function handHtml(vm) {
     if (legal && hint && hint.kind === 'follow') mark = `<span class="card__hint ${hint.wins ? 'is-win' : 'is-lose'}" aria-hidden="true">${hint.wins ? '&#10003;' : '&#10007;'}</span>`;
     const title = !vm.myTurn ? `${cardName(card)}: wait for your turn` : (vm.state.phase === 'grab' ? 'Decide about the drinking jumbuck first' : (reason || `Play ${cardName(card)}`));
     const hintSr = legal && hint && hint.kind === 'follow' ? (hint.wins ? ' (would win the trick as it stands)' : ' (would not win)') : '';
-    return `<button type="button" class="${cls.join(' ')}" data-action="play" data-card="${card}" title="${esc(title)}" aria-label="${esc(cardName(card) + hintSr)}"${legal ? '' : ' aria-disabled="true"'}>${cardImg(card)}${mark}</button>`;
+    const one = isTrooper(card);
+    if (one) cls.push('is-trooper'); // the printed face carries the handcuffs; no extra badge
+    const sr = one ? `${cardName(card)}, a Trooper (goes to the line after the trick)` : cardName(card);
+    return `<button type="button" class="${cls.join(' ')}" data-action="play" data-card="${card}" title="${esc(title)}" aria-label="${esc(sr + hintSr)}"${legal ? '' : ' aria-disabled="true"'}>${cardImg(card)}${mark}</button>`;
   }).join('');
   return `<div class="hand" role="group" aria-label="Your hand, sorted by suit">${items}</div>`;
 }
@@ -221,6 +231,12 @@ export function grabHtml(vm) {
   const hidden = vm.state.rules.THIRD_TWIST === 'hidden';
   const price = hints.length ? hints[0].price : 1;
   const warn = grabWarning(hints);
+  // Only say the price can rise when it can: not on a trick that ends the hand, not once the line has reached
+  // the limit, and not under a playtest penalty that never changes (QA v2 S2).
+  const limit = vm.state.params.troopersToEnd;
+  const thirdPrice = penaltyPerSheep(vm.state.rules, limit, 'troopers');
+  const rises = vm.state.line.length < limit && !hints.some((gh) => gh.ends) && thirdPrice > price;
+  const rise = rises ? ` (more as Troopers arrive: ${points(thirdPrice)} if the third Trooper ends the hand)` : '';
   const options = hints.map((gh) => {
     const text = esc(grabHintText(gh));
     if (gh.type === 'grab') {
@@ -235,7 +251,7 @@ export function grabHtml(vm) {
     <p class="grab__title">${hidden ? 'The theft: look at the top jumbuck' : 'The theft: grab the jumbuck, or leave it?'}</p>
     ${warn ? `<p class="grab__warn" role="alert">${esc(warn)}</p>` : ''}
     <ul class="gopts">${options}</ul>
-    <p class="grab__risk">The risk: a sheep still in your hand when the hand ends is caught, and costs ${esc(points(price))} now (more as Troopers arrive, 3 if the third Trooper ends it). A Jumbuck is trump, so it wins tricks, but you can play it only when you cannot follow suit or have nothing else to lead.</p>
+    <p class="grab__risk">The risk: a sheep still in your hand when the hand ends is caught, and costs ${esc(points(price))} now${esc(rise)}. A Jumbuck is trump, so it wins tricks, but you can play it only when you cannot follow suit or have nothing else to lead.</p>
   </div>`;
 }
 
@@ -249,7 +265,7 @@ export function handBoxHtml(vm) {
   const grabbing = vm.myTurn && vm.state.phase === 'grab';
   const playing = vm.myTurn && vm.state.phase === 'play';
   const legend = playing && vm.view.trick && vm.view.trick.ledSuit
-    ? '<p class="legend"><span class="hint-dot is-win">&#10003;</span> would win the trick as it stands <span class="hint-dot is-lose">&#10007;</span> would not. Troopers never win. Dimmed cards cannot be played: hover or tap one to see why.</p>'
+    ? '<p class="legend"><span class="hint-dot is-win">&#10003;</span> would win the trick as it stands <span class="hint-dot is-lose">&#10007;</span> would not. Your 1s are Troopers: they win like any card, but add to the line. Dimmed cards cannot be played: hover or tap one to see why.</p>'
     : (playing ? '<p class="legend">You lead: play a camp card. Dimmed cards cannot be played: hover or tap one to see why.</p>' : '');
   const title = `${who} <span>sorted by suit</span>`;
   return `<div class="handbox${vm.myTurn ? ' is-turn' : ''}">
@@ -326,7 +342,7 @@ export function handSummaryHtml(vm, modal) {
   const outNames = outOf.map((s) => names[s]).join(' and ');
   const outVerb = outOf.length === 1 && !youName(names[outOf[0]]) ? 'has' : 'have';
   const why = ev.endReason === 'troopers'
-    ? `The third Trooper has ridden up: ${plural(ev.trooperLine, 'Trooper', 'Troopers')} on the line.`
+    ? (ev.trooperLine > 3 ? `The Troopers have ridden up: ${plural(ev.trooperLine, 'Trooper', 'Troopers')} on the line (two 1s landed together).` : `The third Trooper has ridden up: ${plural(ev.trooperLine, 'Trooper', 'Troopers')} on the line.`)
     : `${outNames || 'A player'} ${outNames ? outVerb : 'has'} no cards left, with ${plural(ev.trooperLine, 'Trooper', 'Troopers')} on the line.`;
   const rows = names.map((n, s) => {
     const caught = ev.caughtCards[s];

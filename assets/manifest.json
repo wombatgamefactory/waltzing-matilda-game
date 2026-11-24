@@ -1,6 +1,6 @@
 {
  "version": 1,
- "total_bytes": 2700355,
+ "total_bytes": 2705555,
  "assets": [
   {
    "id": "hero-wide",
@@ -253,16 +253,6 @@
    "source": "AI-Art/waltzing-matilda-verse-1-dark-lines-v3.png"
   },
   {
-   "id": "card-yellow-1",
-   "file": "cards/card-yellow-1.webp",
-   "width": 300,
-   "height": 429,
-   "bytes": 45868,
-   "status": "real",
-   "what": "Card face: Yellow 1 (portrait, rounded corners transparent, index in all four corners)",
-   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
-  },
-  {
    "id": "card-yellow-2",
    "file": "cards/card-yellow-2.webp",
    "width": 300,
@@ -350,16 +340,6 @@
    "bytes": 47392,
    "status": "real",
    "what": "Card face: Yellow 10 (portrait, rounded corners transparent, index in all four corners)",
-   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
-  },
-  {
-   "id": "card-green-1",
-   "file": "cards/card-green-1.webp",
-   "width": 300,
-   "height": 429,
-   "bytes": 32408,
-   "status": "real",
-   "what": "Card face: Green 1 (portrait, rounded corners transparent, index in all four corners)",
    "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
   },
   {
@@ -453,16 +433,6 @@
    "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
   },
   {
-   "id": "card-red-1",
-   "file": "cards/card-red-1.webp",
-   "width": 300,
-   "height": 429,
-   "bytes": 33162,
-   "status": "real",
-   "what": "Card face: Red 1 (portrait, rounded corners transparent, index in all four corners)",
-   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
-  },
-  {
    "id": "card-red-2",
    "file": "cards/card-red-2.webp",
    "width": 300,
@@ -550,16 +520,6 @@
    "bytes": 34732,
    "status": "real",
    "what": "Card face: Red 10 (portrait, rounded corners transparent, index in all four corners)",
-   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
-  },
-  {
-   "id": "card-blue-1",
-   "file": "cards/card-blue-1.webp",
-   "width": 300,
-   "height": 429,
-   "bytes": 32716,
-   "status": "real",
-   "what": "Card face: Blue 1 (portrait, rounded corners transparent, index in all four corners)",
    "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
   },
   {
@@ -773,14 +733,54 @@
    "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
   },
   {
-   "id": "card-trooper",
-   "file": "cards/card-trooper.webp",
+   "id": "card-yellow-1-trooper-v2",
+   "file": "cards/card-yellow-1-trooper-v2.webp",
    "width": 300,
    "height": 429,
-   "bytes": 34344,
+   "bytes": 40880,
    "status": "real",
-   "what": "Card face: Trooper (all three are the same art) (portrait, rounded corners transparent, index in all four corners)",
-   "source": "TTS/Waltzing-Matilda-Cards-TTS.png"
+   "what": "Card face: Yellow 1, a Trooper (mounted Trooper in the suit colour, handcuff symbol under the suit symbol in each corner panel) (portrait, rounded corners transparent)",
+   "source": "TTS/trooper-cards.png"
+  },
+  {
+   "id": "card-green-1-trooper-v2",
+   "file": "cards/card-green-1-trooper-v2.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 35226,
+   "status": "real",
+   "what": "Card face: Green 1, a Trooper (mounted Trooper in the suit colour, handcuff symbol under the suit symbol in each corner panel) (portrait, rounded corners transparent)",
+   "source": "TTS/trooper-cards.png"
+  },
+  {
+   "id": "card-red-1-trooper-v2",
+   "file": "cards/card-red-1-trooper-v2.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 36636,
+   "status": "real",
+   "what": "Card face: Red 1, a Trooper (mounted Trooper in the suit colour, handcuff symbol under the suit symbol in each corner panel) (portrait, rounded corners transparent)",
+   "source": "TTS/trooper-cards.png"
+  },
+  {
+   "id": "card-blue-1-trooper-v2",
+   "file": "cards/card-blue-1-trooper-v2.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 34916,
+   "status": "real",
+   "what": "Card face: Blue 1, a Trooper (mounted Trooper in the suit colour, handcuff symbol under the suit symbol in each corner panel) (portrait, rounded corners transparent)",
+   "source": "TTS/trooper-cards.png"
+  },
+  {
+   "id": "card-back-jumbuck",
+   "file": "card-back-jumbuck.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 36040,
+   "status": "real",
+   "what": "Card back: violet Jumbuck back (the face-down sheep on the Billabong), rounded corners transparent",
+   "source": "images/suit-art-sheep-back.png"
   }
  ]
 }

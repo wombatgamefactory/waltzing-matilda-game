@@ -5,7 +5,7 @@
 //    CASE-SENSITIVE static server (a request must match a real file name exactly, like Pages).
 // 2. Drives the game in headless Chromium: 2, 3, 4 and 5 players against every bot level, all-bot
 //    games, pass-and-play with 2 and 3 humans, a game under every rules variant, grabs taken and
-//    refused, hands ended by the third Trooper and by a player running out, the stats screen and its
+//    refused, hands ended by the Troopers (a line of 3 or 4) and by a player running out, the stats screen and its
 //    exports, the bug reporter, the rule book link, the consent banner / analytics loading on a
 //    real-looking host name, several widths, reduced motion, keyboard play, first-paint image weight,
 //    a solid-art check of every card face and a case check of every referenced path.
@@ -154,7 +154,7 @@ const HIDDEN_SEL = '.hand, .card, .cardimg, .table, .log__list, .tline, .seat, .
 /**
  * Plays every human decision until the game-end panel is up: covers, reckonings, the grab step (grab two
  * times in three, so sheep get caught; checks the tucker-bag count goes up), cards (every `trooperEvery`th
- * play a Trooper when one may be played; a dimmed card is tried now and then). On a phone-width page the
+ * play a 1 (a Trooper) when one may be played; a dimmed card is tried now and then). On a phone-width page the
  * first tap previews and the second plays. `onSummary(page, leadText)` is called at each reckoning.
  */
 async function playHuman(page, { maxMs = 240000, tryIllegal = 3, trooperEvery = 5, onSummary = null } = {}) {
@@ -215,7 +215,7 @@ async function playHuman(page, { maxMs = 240000, tryIllegal = 3, trooperEvery = 
       }
       if (await page.locator('.hand .card__hint').count()) st.hints++;
       let target = legal.first();
-      const trooper = page.locator('.hand .card--trooper.is-legal');
+      const trooper = page.locator('.hand .card.is-trooper.is-legal');
       st.plays++;
       let tr = false;
       if (trooperEvery && st.plays % trooperEvery === 0 && await trooper.count()) { target = trooper.first(); tr = true; }
@@ -346,12 +346,12 @@ await scenario('Static check: referenced paths match file names exactly (Pages i
   // the built-in art table in assets.js: 'file.webp' under assets/, plus the generated icon, badge, avatar and card paths
   const art = read('src/ui/assets.js');
   for (const m of art.matchAll(/:\s*'([a-z0-9/.-]+\.(?:webp|png|jpg))'/g)) verify('assets/x', m[1]);
-  const kinds = ['yellow', 'green', 'red', 'blue', 'jumbuck', 'trooper'];
+  const kinds = ['yellow', 'green', 'red', 'blue', 'jumbuck', 'trooper']; // 'trooper' = the handcuffs icon and badge of the Trooper line
   for (const k of kinds) { verify('assets/x', `icon-${k}.webp`); verify('assets/x', `badge-${k}.webp`); }
   for (let s = 1; s <= 5; s++) verify('assets/x', `avatar-${s}.webp`);
-  for (const c of ['yellow', 'green', 'red', 'blue']) for (let n = 1; n <= 10; n++) verify('assets/x', `cards/card-${c}-${n}.webp`);
+  for (const c of ['yellow', 'green', 'red', 'blue']) { verify('assets/x', `cards/card-${c}-1-trooper-v2.webp`); for (let n = 2; n <= 10; n++) verify('assets/x', `cards/card-${c}-${n}.webp`); }
+  verify('assets/x', 'card-back-jumbuck.webp');
   for (let n = 1; n <= 12; n++) verify('assets/x', `cards/card-jumbuck-${n}.webp`);
-  verify('assets/x', 'cards/card-trooper.webp');
   let manifestAbs = 0;
   const manifest = JSON.parse(read('assets/manifest.json'));
   for (const a of manifest.assets) {
@@ -363,7 +363,7 @@ await scenario('Static check: referenced paths match file names exactly (Pages i
   const upper = tracked.filter((f) => /[A-Z]/.test(f) && !/^README\.md$/.test(f));
   check('tracked file names are lowercase (nothing relies on case)', upper.length === 0, upper.slice(0, 5).join(', '));
   const big = tracked.filter((f) => fs.existsSync(path.join(ROOT, f)) && fs.statSync(path.join(ROOT, f)).size > 500 * 1024);
-  check('only the rule book PDF is over 500 KB', big.length === 1 && big[0] === 'rules/waltzing-matilda-rule-book-v4.pdf', big.join(', '));
+  check('only the rule book PDF is over 500 KB', big.length === 1 && big[0] === 'rules/waltzing-matilda-rule-book-v7.pdf', big.join(', '));
 });
 
 await scenario('Landing page from the sub-path: first paint weight, links, social tags', async () => {
@@ -470,8 +470,8 @@ await scenario('Card art: every face is solid (no transparent holes), every runt
   await page.goto(`${BASE}?seed=1`);
   await page.waitForSelector('#setup-form');
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'assets/manifest.json'), 'utf8')).assets;
-  const faces = manifest.filter((a) => /^card-(yellow|green|red|blue|jumbuck)-\d+$|^card-trooper$/.test(a.id));
-  check(`the manifest lists 53 faces (40 camp, 12 Jumbucks, 1 Trooper): ${faces.length}`, faces.length === 53);
+  const faces = manifest.filter((a) => /^card-(yellow|green|red|blue|jumbuck)-\d+(-trooper-v2)?$/.test(a.id));
+  check(`the manifest lists 52 faces (36 plain camp, 4 Trooper 1s, 12 Jumbucks): ${faces.length}`, faces.length === 52 && faces.filter((a) => /-1-trooper-v2$/.test(a.id)).length === 4);
   // Alpha test: the corners are rounded, so only pixels well inside the card are examined. Any alpha below 250 there is a hole.
   const report = await page.evaluate(async (files) => {
     const bad = []; let worst = 0;
@@ -577,31 +577,31 @@ await scenario('All-bot games (2, 3, 4 and 5 seats, mixed levels) finish by them
   }
 });
 
-await scenario('Hands that end by the third Trooper and by a player running out of cards', async () => {
+await scenario('Hands that end by the Troopers (a line of 3 or 4) and by a player running out of cards', async () => {
   const seen = { troopers: 0, out: 0 };
   const shots = { troopers: false, out: false };
   const onSummary = async (page, lead, k) => {
-    const kind = /third Trooper has ridden up/.test(lead) ? 'troopers' : /no cards left/.test(lead) ? 'out' : 'other';
+    const kind = /(third Trooper has|Troopers have) ridden up/.test(lead) ? 'troopers' : /no cards left/.test(lead) ? 'out' : 'other';
     if (kind === 'other') { check('a reckoning gives one of the two known reasons', false, lead); return; }
     seen[kind]++;
     if (!shots[kind]) {
       shots[kind] = true;
-      check(`${kind === 'troopers' ? 'third-Trooper' : 'player-out'} reckoning wording: "${lead.slice(0, 70)}..."`, true);
+      check(`${kind === 'troopers' ? 'Trooper-line' : 'player-out'} reckoning wording: "${lead.slice(0, 70)}..."`, true);
       const rows = await page.locator('.summary tbody tr').count();
       check(`${kind}: reckoning has a row per player (${rows}), the quote and the price`, rows >= 2 && /tucker bag/.test(await page.textContent('.end--hand .quote')) && /costs \d points?/.test(lead));
-      if (kind === 'troopers') check('third-Trooper reckoning says three Troopers are on the line', /3 Troopers on the line/.test(lead), lead);
+      if (kind === 'troopers') check('Trooper-line reckoning says three or four Troopers are on the line', /ridden up: [34] Troopers on the line/.test(lead), lead);
       await shot(page, `reckoning-${kind}`, { fullPage: false });
     }
   };
   for (let g = 0; g < 8 && !(seen.troopers && seen.out); g++) {
     const page = await newPage(1280, 900);
-    // a human who plays a Trooper often ends hands by the third; one who never does leaves it to the bots
+    // a human who plays 1s often ends hands on the Troopers; one who never does leaves it to the bots
     await setup(page, { players: [3, 4, 2, 5][g % 4], types: ['human', 'easy', 'easy', 'easy', 'easy'], q: `seed=${40 + g}`, delay: 0 });
     await page.waitForSelector('.hand .card.is-legal');
     await playHuman(page, { trooperEvery: g % 2 ? 0 : 2, onSummary });
     await page.close();
   }
-  check(`saw a hand end by the third Trooper (${seen.troopers} reckonings)`, seen.troopers >= 1);
+  check(`saw a hand end on the Troopers (a line of 3 or 4) (${seen.troopers} reckonings)`, seen.troopers >= 1);
   check(`saw a hand end by a player running out of cards (${seen.out} reckonings)`, seen.out >= 1);
   // and the stored records agree with what was shown: end_reason is troopers or out
   const page = await newPage(1280, 900);
@@ -702,7 +702,7 @@ await scenario('Pass-and-play: 2 and 3 humans, the hand is never visible under t
       const covers = await page.evaluate(() => window.__covers);
       const bugSeen = await page.evaluate(() => window.__bugVisibleCovered);
       const humans = c.types.filter((t) => t === 'human').length;
-      check(`${tag}: a cover before every human decision, grab decisions included (${s.covers} covers, ${s.grabCovers} of them for a grab)`, s.covers >= humans * c.n * 4 && s.grabCovers >= 1, JSON.stringify({ ...s, leads: s.leads.length }));
+      check(`${tag}: a cover before every human decision, grab decisions included (${s.covers} covers, ${s.grabCovers} of them for a grab)`, s.covers >= humans * c.n * 3 && s.grabCovers >= 1, JSON.stringify({ ...s, leads: s.leads.length }));
       check(`${tag}: a MutationObserver saw ${covers} cover mutations and never a hand, card, table, seat or grab behind one`, leaks === 0 && covers > 0 && s.coverLeaks === 0, `${leaks} leaks`);
       check(`${tag}: the bug button was never visible while covered`, bugSeen === 0, `${bugSeen} samples`);
       check(`${tag}: the game ends with a ranking`, (await page.locator('.rank').count()) === c.n);
@@ -748,7 +748,7 @@ await scenario('Every non-standard rules value: an all-bot game under it finishe
 
 await scenario('Human games under the unusual rules (hidden tucker bag, two drinking sheep, flat penalty, 2p six Jumbucks)', async () => {
   const runs = [
-    { label: 'PENALTY=flat-2 + BANK=2 + DRINKING=2 + TROOPER_PLAY=void, 3 players', players: 3, rules: { PENALTY: 'flat-2', BANK: '2', DRINKING: '2', TROOPER_PLAY: 'void' }, seed: 6, drink: 2 },
+    { label: 'PENALTY=flat-2 + BANK=2 + DRINKING=2 + HAND_END=all-clear, 3 players', players: 3, rules: { PENALTY: 'flat-2', BANK: '2', DRINKING: '2', HAND_END: 'all-clear' }, seed: 6, drink: 2 },
     { label: 'THIRD_TWIST=hidden, 4 players', players: 4, rules: { THIRD_TWIST: 'hidden' }, seed: 8, hidden: true },
     { label: 'JUMBUCKS=6 + HAND_END=all-clear, 2 players', players: 2, rules: { JUMBUCKS: '6', HAND_END: 'all-clear' }, seed: 9 },
     { label: 'PENALTY=third-4 + DRINKING=2, 5 players', players: 5, rules: { PENALTY: 'third-4', DRINKING: '2' }, seed: 12, drink: 2 },
@@ -1004,7 +1004,7 @@ await scenario('Rules dialog and rule book PDF', async () => {
   await page.waitForSelector('.dialog');
   check('rules dialog opens with its heading and eight steps', /How to play/.test(await page.textContent('.dialog h2')) && (await page.locator('.dialog .how__steps > li').count()) === 8, `${await page.locator('.dialog .how__steps > li').count()}`);
   check('dialog is modal (page behind is inert) and focus is inside it', await page.evaluate(() => document.getElementById('app').inert && !!document.activeElement.closest('.dialog')));
-  check('the six suit badges are shown with their names', (await page.locator('.dialog .how__suits li').count()) === 6 && (await page.locator('.dialog .how__suits .asset-chip').count()) === 0);
+  check('the five suit badges (four camp suits and the Jumbuck) are shown with their names', (await page.locator('.dialog .how__suits li').count()) === 5 && (await page.locator('.dialog .how__suits .asset-chip').count()) === 0);
   await shot(page, 'rules-dialog');
   await audit(page, 'rules dialog 1280');
   const href = await page.getAttribute('.dialog a[data-action=rulebook]', 'href');
@@ -1134,7 +1134,7 @@ await scenario('Reduced motion', async () => {
     while (Date.now() - t0 < 60000) {
       if (await page.locator('.grab').count()) { await tryClick(page.locator('.grab .btn[data-type=grab]').first()); await page.waitForTimeout(500); break; }
       if (await page.locator('#continue').count()) { await tryClick(page.locator('#continue')); continue; }
-      if (!(await tryClick(page.locator('.hand .card--trooper.is-legal').first(), { timeout: 400 }))) {
+      if (!(await tryClick(page.locator('.hand .card.is-trooper.is-legal').first(), { timeout: 400 }))) {
         if (!(await tryClick(page.locator('.hand .card.is-legal').first()))) await page.waitForTimeout(40);
       }
     }

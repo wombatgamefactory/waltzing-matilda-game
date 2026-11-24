@@ -1,15 +1,15 @@
-// bots.mjs - the Easy / Medium / Hard bots and the three archetypes: legality, determinism, fidelity to the
-// Python sim, variants, search sanity, timing and strength.
+// bots.mjs - the Easy / Medium / Hard bots and the three archetypes: legality, determinism, behaviour on hand-built
+// positions (the 1s are the Troopers: R18.5), variants, search sanity, timing and strength.
 //
 //  1. registry: easy, medium, hard offered; always-grab, never-grab, naive registered but not offered.
 //  2. determinism: same view and rng -> same action; Hard advances the rng; Medium draws only in its one corner.
-//  3. Python decision match: tests/fixtures/python-bot-decisions.json holds games played by the REAL Python
-//     SmartBot (grab smart / always / never, trooper smart / early) and RandomBot (the generator script
-//     is not part of this repo); the JS Medium and the
-//     three archetypes must choose the recorded action at every decision. Sabotage checks show the fixture
-//     separates the policies.
-//  4. Medium behaviour on hand-built positions: D5 (trooper count at the start of the trick), void-to-shed,
-//     trooper timing, the grab rule, the random corner, two drinking sheep, the hidden tucker bag.
+//  3. (removed) The Python decision match. tests/fixtures/python-bot-decisions.json holds games played by the Python
+//     SmartBot under the OLD three-card Trooper rules; the Python has no mode for the 1s-are-Troopers rules, so the
+//     fixture is retired from the suite (kept on file, unedited, as the record of the v1 bot). Medium is checked
+//     against the independent reference bot instead, decision for decision, by the differential test beside the
+//     reference simulator, and by section 4 here.
+//  4. Medium behaviour on hand-built positions: no D5 correction, the 1-removal rule and its end-of-hand case,
+//     void-to-shed, the grab rule, the random corner, two drinking sheep, the hidden tucker bag.
 //  5. Hard sanity: it leaves a sheep that would be caught at once, leaves its view alone, works on a deeply
 //     frozen view, and its sample budget shrinks as candidates grow.
 //  6. legality: 500 games at each of 2, 3, 4 and 5 players for every level but Hard (every seat the level);
@@ -25,16 +25,14 @@
 // deterministic because every game is seeded. Flags: --full runs the heavy versions (Hard at the real budget, more games; several minutes);
 // --trace prints each worker job's time; --threads=N sets the worker-thread count (default min(8, cores - 1)).
 
-import { readFileSync } from 'node:fs';
 import { availableParallelism, cpus } from 'node:os';
-import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import {
-  createGame, applyAction, viewFor, legalActionsFromView, makeRng, deriveSeed, isTrooper,
+  createGame, applyAction, viewFor, legalActionsFromView, makeRng, deriveSeed,
 } from '../src/engine/index.js';
 import { getBot, botLevels } from '../src/bots/index.js';
 import { searchAction, samplesFor, HARD_SAMPLES, HARD_MIN_SAMPLES, HARD_MAX_ROLLOUTS } from '../src/bots/hard.js';
-import { wantsGrab, wantsTrooper, estimateOthersSheep } from '../src/bots/smart.js';
+import { wantsGrab, wantsTrooper, estimateOthersSheep, chooseSmartFromView } from '../src/bots/smart.js';
 import { suite, position, play } from './lib.mjs';
 import { playGame, rulesSets, summarise } from './bots-lib.mjs';
 
@@ -135,95 +133,34 @@ const mark = (name) => stage.push(`${name} ${((Date.now() - startedAt) / 1000).t
 }
 
 mark('determinism');
-// ---------- 3. Python decision match ----------
-{
-  const fx = JSON.parse(readFileSync(fileURLToPath(new URL('./fixtures/python-bot-decisions.json', import.meta.url)), 'utf8'));
-  const SUITNAME = { Y: 'yellow', G: 'green', R: 'red', B: 'blue', J: 'jumbuck', T: 'trooper' };
-  const card = (code) => `${SUITNAME[code[0]]}-${code.slice(1)}`;
-  const cards = (text) => (text ? text.split(' ').map(card) : []);
-  const LEVEL = { smart: 'medium', always: 'always-grab', never: 'never-grab', naive: 'naive' };
-  const sameAct = (a, b) => a.type === b.type && (a.card === b.card || (isTrooper(a.card || '') && isTrooper(b.card || '')));
-  /** Replays every fixture game; `levelFor(kind)` names the JS bot compared with the Python kind (null = not compared). */
-  const replay = (levelFor, limit = Infinity) => {
-    const res = { games: 0, hands: 0, decisions: 0, mismatches: 0, corner: 0, misaligned: 0, scoreDiffs: 0, byKind: {}, first: [] };
-    for (const set of fx.sets) {
-      for (const [gi, g] of set.games.slice(0, limit).entries()) {
-        const n = g.n;
-        const state = createGame({ seed: 0, players: n, rules: set.rules, firstDealer: 0, deals: g.hands.map((h) => ({ hands: h.deal.map(cards), pile: cards(h.pile) })) });
-        res.games++;
-        for (const [hi, h] of g.hands.entries()) {
-          res.hands++;
-          for (const tok of h.ev ? h.ev.split(' ') : []) {
-            const star = tok.endsWith('*');
-            const [seatText, rest] = (star ? tok.slice(0, -1) : tok).split('.');
-            const seat = Number(seatText);
-            if (state.toAct !== seat || state.handNo !== hi) { res.misaligned++; if (res.first.length < 3) res.first.push(`misaligned ${set.name} #${gi} hand ${hi} ${tok}`); break; }
-            let want;
-            if (rest === '-') want = { type: 'leave' };
-            else if (rest[0] === 'g') want = { type: 'grab', card: card(rest.slice(1)) };
-            else want = { type: 'play', card: rest[0] === 'T' ? state.hands[seat].find(isTrooper) : card(rest) };
-            const kind = g.kinds[seat];
-            const level = levelFor(kind);
-            if (level) {
-              const view = viewFor(state, seat);
-              const a = getBot(level).chooseAction(view, { s: 11 });
-              res.decisions++;
-              res.byKind[kind] = (res.byKind[kind] || 0) + 1;
-              if (star) { // the Python's random.choice corner: only legality is checked
-                res.corner++;
-                if (!legalActionsFromView(view).some((x) => sameAct(x, a))) res.mismatches++;
-              } else if (!sameAct(a, want)) {
-                res.mismatches++;
-                if (res.first.length < 3) res.first.push(`${set.name} #${gi} hand ${hi} ${kind} seat ${seat}: js ${JSON.stringify(a)} py ${tok}`);
-              }
-            }
-            applyAction(state, want, { silent: true });
-          }
-          const rec = state.handLog[hi];
-          if (!rec || rec.scores.join() !== h.scores.join()) { res.scoreDiffs++; if (res.first.length < 3) res.first.push(`hand scores differ ${set.name} #${gi} hand ${hi}`); }
-        }
-      }
-    }
-    return res;
-  };
-  const real = replay((kind) => LEVEL[kind] || null);
-  check(`Medium and the archetypes choose the Python bot's action at all ${real.decisions} decisions (${real.games} games, ${real.hands} hands, ${fx.sets.length} rule sets)`,
-    real.mismatches === 0 && real.decisions > 15000, `${real.mismatches} mismatches; ${real.first.join('; ')}`);
-  check('every replayed hand lines up with the recording and scores exactly as the Python did', real.misaligned === 0 && real.scoreDiffs === 0, `${real.misaligned} misaligned, ${real.scoreDiffs} score differences`);
-  check(`all four policies are exercised (${Object.entries(real.byKind).map(([k, v]) => `${k} ${v}`).join(', ')})`, ['smart', 'always', 'never', 'naive'].every((k) => (real.byKind[k] || 0) > 2000));
-  console.log(`  decision match: ${real.decisions} decisions in ${real.games} games (${Object.entries(real.byKind).map(([k, v]) => `${k} ${v}`).join(', ')}), ${real.mismatches} mismatches, ${real.corner} in the random corner`);
-  // sabotage: other policies must disagree somewhere, or the fixture could not tell the bots apart
-  const crossed = replay((kind) => ({ smart: 'always-grab', always: 'never-grab', never: 'medium', naive: 'medium' }[kind] || null), 40);
-  check('the fixture separates the policies (shifted bots disagree often)', crossed.mismatches > 500, `${crossed.mismatches} mismatches`);
-  const easyVsPython = replay((kind) => (kind === 'smart' ? 'easy' : null), 40);
-  check('the fixture catches a different bot (Easy v Python smart)', easyVsPython.mismatches > 300, `${easyVsPython.mismatches} mismatches`);
-}
-
-mark('python-match');
 // ---------- 4. Medium behaviour on hand-built positions ----------
 {
   const act = (level, state, rng = { s: 3 }) => getBot(level).chooseAction(viewFor(state, state.toAct), rng);
   // A void seat 3 with a losing Jumbuck and a camp card: Yellow led, seat 2 trumps with Jumbuck 12.
-  const voidTable = (trooperInThisTrick) => {
+  const voidTable = ({ line = [], trickOne = false }) => {
     const s = position({
       players: 4,
-      hands: [['yellow-9', 'yellow-1'], trooperInThisTrick ? ['trooper-1', 'yellow-2'] : ['yellow-3', 'yellow-2'], ['jumbuck-12', 'green-1'], ['blue-2', 'jumbuck-3']],
-      line: trooperInThisTrick ? [] : ['trooper-1'],
+      hands: [['yellow-9', 'yellow-2'], trickOne ? ['yellow-1', 'yellow-3'] : ['yellow-4', 'yellow-3'], ['jumbuck-12', 'green-3'], ['blue-2', 'jumbuck-3']],
+      line,
       leader: 0,
     });
-    play(s, 'yellow-9', trooperInThisTrick ? 'T' : 'yellow-3', 'jumbuck-12');
+    play(s, 'yellow-9', trickOne ? 'yellow-1' : 'yellow-4', 'jumbuck-12');
     return s;
   };
   {
-    const early = voidTable(false);
-    check('a Trooper came before the trick: a void seat sheds its losing Jumbuck (evidence)', early.toAct === 3 && act('medium', early).card === 'jumbuck-3');
-    const same = voidTable(true);
-    check('D5: a Trooper played in THIS trick does not count (the line at the start was 0): it discards a camp card instead', same.toAct === 3 && viewFor(same, 3).trooperLine === 1 && act('medium', same).card === 'blue-2');
+    const early = voidTable({ line: ['red-1'] });
+    check('a Trooper is on the line: a void seat sheds its losing Jumbuck (evidence)', early.toAct === 3 && act('medium', early).card === 'jumbuck-3');
+    const none = voidTable({});
+    check('nothing on the line: the void seat discards a camp card instead', none.toAct === 3 && act('medium', none).card === 'blue-2');
+    const live = voidTable({ trickOne: true });
+    check('a 1 in THIS trick is not on the line yet (R5.2): the line is 0, so it discards a camp card', live.toAct === 3 && viewFor(live, 3).trooperLine === 0 && live.trick.plays.some((p) => p.card === 'yellow-1') && act('medium', live).card === 'blue-2');
+    const both = voidTable({ line: ['red-1'], trickOne: true });
+    check('no D5 correction: with 1 on the line and another 1 in the trick the line counts as it stands (1), so it sheds the Jumbuck (a correction that subtracted the trick\'s 1 would read 0)',
+      both.toAct === 3 && viewFor(both, 3).trooperLine === 1 && act('medium', both).card === 'jumbuck-3');
   }
   {
-    // The random corner: void, only a losing Jumbuck and Troopers it does not want, line 0 at the start of the trick.
-    // Two identical Troopers: the pick must still be an action the engine offers (the lowest-numbered Trooper).
-    const s = position({ players: 4, hands: [['yellow-9', 'yellow-1'], ['yellow-3', 'yellow-2'], ['jumbuck-12', 'green-1'], ['jumbuck-2', 'trooper-1', 'trooper-2']], leader: 0 });
+    // The random corner: void, only losing Jumbucks, nothing on the line.
+    const s = position({ players: 4, hands: [['yellow-9', 'yellow-2'], ['yellow-3', 'yellow-4'], ['jumbuck-12', 'green-3'], ['jumbuck-2', 'jumbuck-5']], leader: 0 });
     play(s, 'yellow-9', 'yellow-3', 'jumbuck-12');
     const picked = new Set();
     let drew = true;
@@ -236,36 +173,83 @@ mark('python-match');
       if (rng.s === i + 1) drew = false;
       if (!legalActionsFromView(view).some((x) => x.type === a.type && x.card === a.card)) legalAll = false;
     }
-    check('the random corner draws from the bot rng, always proposes an offered action, and both options turn up', s.toAct === 3 && drew && legalAll && picked.has('jumbuck-2') && picked.has('trooper-1') && picked.size === 2, [...picked].join());
+    check('the random corner draws from the bot rng, always proposes an offered action, and both options turn up', s.toAct === 3 && drew && legalAll && picked.has('jumbuck-2') && picked.has('jumbuck-5') && picked.size === 2, [...picked].join());
   }
   {
-    // Trooper timing, own hand clean and a rival holding a sheep: the third Trooper (the one that ends the hand) is wanted.
-    check('wantsTrooper: the third only when my hand is clean and a rival holds a sheep', wantsTrooper('smart', 2, 3, 0, 1) && !wantsTrooper('smart', 2, 3, 1, 5) && !wantsTrooper('smart', 2, 3, 0, 0));
+    // Trooper timing. wantsTrooper(mode, L, toEnd, mine, theirs): L = the line plus the 1s already in the trick.
+    check('wantsTrooper: a 1 that would END the hand (L >= 2) only when my hand is clean and a rival holds a sheep', wantsTrooper('smart', 2, 3, 0, 1) && !wantsTrooper('smart', 2, 3, 1, 5) && !wantsTrooper('smart', 2, 3, 0, 0) && wantsTrooper('smart', 3, 3, 0, 2));
     check('wantsTrooper: earlier ones when rivals hold more sheep than me; early always; never never', wantsTrooper('smart', 0, 3, 0, 1) && !wantsTrooper('smart', 1, 3, 1, 1) && wantsTrooper('early', 0, 3, 5, 0) && !wantsTrooper('never', 2, 3, 0, 4));
     check('wantsGrab: smart grabs only when mine + troopers <= 1 and 3+ cards are left; always / never ignore both', wantsGrab('smart', 0, 1, 5) && wantsGrab('smart', 1, 0, 3) && !wantsGrab('smart', 1, 1, 5) && !wantsGrab('smart', 0, 0, 2) && wantsGrab('always', 4, 3, 1) && !wantsGrab('never', 0, 0, 9));
-    // In a real position: seat 0 wins with a Trooper-free trick and holds no sheep, drinking jumbuck-1.
-    const s = position({ players: 3, hands: [['yellow-9', 'red-2', 'red-3', 'blue-1'], ['yellow-1', 'green-2', 'green-3', 'blue-2'], ['yellow-2', 'green-4', 'green-5', 'blue-3']], leader: 0, drinking: ['jumbuck-1'] });
-    play(s, 'yellow-9', 'yellow-1', 'yellow-2');
+    // R18.5 in a real position: seat 1 follows Red, cannot win, holds red-1 and red-3 (a 1 is its lowest card of the suit).
+    const follow = ({ line = [], rivalSheep = 1, mySheep = 0 }) => {
+      const hands = [['red-9', 'blue-4', 'blue-5'], ['red-1', 'red-3', ...(mySheep ? ['jumbuck-5'] : []), 'blue-6'], ['red-2', 'blue-7', ...Array.from({ length: rivalSheep }, (_, i) => `jumbuck-${8 + i}`)]];
+      const s = position({ players: 3, hands, line, leader: 0 });
+      play(s, 'red-9');
+      return s;
+    };
+    const s1 = follow({ rivalSheep: 1 });
+    check('R18.5 rivals hold more sheep than me: the 1 stays among the options and is its lowest card of the led suit, so Medium plays it (Red 1)', s1.toAct === 1 && act('medium', s1).card === 'red-1');
+    const s2 = follow({ rivalSheep: 0 });
+    check('R18.5 rivals hold no sheep: the 1 is taken out of the options, so Medium plays its next lowest (Red 3)', s2.toAct === 1 && act('medium', s2).card === 'red-3');
+    check('R18.5 naive (always wants a Trooper) plays the 1 even then; a never-Trooper bot plays Red 3 even when rivals hold more sheep',
+      act('naive', s2).card === 'red-1' && chooseSmartFromView({ grab: 'smart', trooper: 'never' }, viewFor(s1, 1), { s: 1 }).card === 'red-3');
+    const s3 = follow({ line: ['yellow-1', 'green-1'], rivalSheep: 2, mySheep: 0 });
+    check('R18.5 L = 2: this 1 would end the hand, wanted only with no sheep of its own and a rival holding some: here yes (Red 1)', s3.toAct === 1 && act('medium', s3).card === 'red-1');
+    const s4 = follow({ line: ['yellow-1', 'green-1'], rivalSheep: 2, mySheep: 1 });
+    check('R18.5 L = 2 but I hold a sheep: I will not end the hand on myself; the 1 is removed (Red 3)', s4.toAct === 1 && act('medium', s4).card === 'red-3');
+    const s5 = follow({ line: ['yellow-1'], rivalSheep: 2, mySheep: 1 });
+    check('R18.5 L = 1: an earlier 1 is wanted when rivals hold more sheep than I do (2 > 1): Red 1', s5.toAct === 1 && act('medium', s5).card === 'red-1');
+    // L counts the 1s already in the trick: line 1 + Green 1 thrown on the lead = 2, so seat 2's Yellow 1 would end the hand.
+    const mkL = (mySheep) => {
+      const s = position({ players: 4, hands: [['yellow-9', 'red-4'], ['green-1', 'green-5'], ['yellow-1', 'yellow-2', ...(mySheep ? ['jumbuck-4'] : [])], ['blue-7', 'jumbuck-8', 'jumbuck-9']], line: ['red-1'], leader: 0 });
+      play(s, 'yellow-9', 'green-1');
+      return s;
+    };
+    const lWith = mkL(true); const lWithout = mkL(false);
+    check('R18.5 the 1s already in the trick count towards L: line 1 + Green 1 in the trick = 2, so with a sheep of its own seat 2 will not play the 1 that ends the hand (Yellow 2); a count of the line alone (1) would have wanted it',
+      lWith.toAct === 2 && viewFor(lWith, 2).trooperLine === 1 && lWith.trick.plays.some((p) => p.card === 'green-1') && act('medium', lWith).card === 'yellow-2');
+    check('R18.5 ...and with no sheep of its own and rivals holding some, it plays it (Yellow 1)', lWithout.toAct === 2 && act('medium', lWithout).card === 'yellow-1');
+    // grab step: Medium grabs with no sheep, no Troopers on the line and cards to spare.
+    const h3 = [['yellow-9', 'red-2', 'red-3', 'blue-4'], ['yellow-2', 'green-2', 'green-3', 'blue-2'], ['yellow-3', 'green-4', 'green-5', 'blue-3']];
+    const s = position({ players: 3, hands: h3, leader: 0, drinking: ['jumbuck-1'] });
+    play(s, 'yellow-9', 'yellow-2', 'yellow-3');
     check('grab step: Medium grabs with no sheep, no Troopers and cards to spare; never-grab leaves; always-grab grabs',
       s.phase === 'grab' && act('medium', s).type === 'grab' && act('never-grab', s).type === 'leave' && act('always-grab', s).type === 'grab');
-    const t = position({ players: 3, hands: [['yellow-9', 'red-2', 'red-3', 'blue-1', 'jumbuck-5', 'jumbuck-6'], ['yellow-1', 'green-2', 'green-3', 'blue-2', 'jumbuck-8'], ['yellow-2', 'green-4', 'green-5', 'blue-3', 'jumbuck-7']], leader: 0, drinking: ['jumbuck-1'] });
-    play(t, 'yellow-9', 'yellow-1', 'yellow-2');
+    const t = position({ players: 3, hands: [['yellow-9', 'red-2', 'red-3', 'blue-4', 'jumbuck-5', 'jumbuck-6'], ['yellow-2', 'green-2', 'green-3', 'blue-2', 'jumbuck-8'], ['yellow-3', 'green-4', 'green-5', 'blue-3', 'jumbuck-7']], leader: 0, drinking: ['jumbuck-1'] });
+    play(t, 'yellow-9', 'yellow-2', 'yellow-3');
     check('grab step: Medium leaves when it already holds two sheep; always-grab and naive still grab', t.phase === 'grab' && act('medium', t).type === 'leave' && act('always-grab', t).type === 'grab' && act('naive', t).type === 'grab');
+    // a 1 that arrives with this very trick counts at the grab (it is on the line by then): mine + line <= 1
+    const u = position({ players: 3, hands: [['yellow-9', 'red-2', 'red-3', 'blue-4'], ['yellow-1', 'yellow-2', 'green-3', 'blue-2'], ['yellow-3', 'green-4', 'green-5', 'blue-3']], leader: 0, drinking: ['jumbuck-1'], line: ['red-1'] });
+    play(u, 'yellow-9', 'yellow-1', 'yellow-3');
+    check('grab step: a Trooper on the line and another that came with the trick (line 2), no sheep: mine + line = 2 > 1, Medium leaves', u.phase === 'grab' && u.line.length === 2 && act('medium', u).type === 'leave');
     // Two drinking sheep (V4): the strongest trump is taken.
-    const d = position({ players: 3, hands: [['yellow-9', 'red-2', 'red-3', 'blue-1'], ['yellow-1', 'green-2', 'green-3', 'blue-2'], ['yellow-2', 'green-4', 'green-5', 'blue-3']], leader: 0, rules: { DRINKING: '2' }, drinking: ['jumbuck-3', 'jumbuck-9'] });
-    play(d, 'yellow-9', 'yellow-1', 'yellow-2');
+    const d = position({ players: 3, hands: h3, leader: 0, rules: { DRINKING: '2' }, drinking: ['jumbuck-3', 'jumbuck-9'] });
+    play(d, 'yellow-9', 'yellow-2', 'yellow-3');
     const da = act('medium', d);
     check('two drinking sheep (V4): Medium grabs the higher Jumbuck', d.phase === 'grab' && da.type === 'grab' && da.card === 'jumbuck-9', JSON.stringify(da));
   }
   {
-    // Leading: no sheep and a 9 or better: lead it; with a sheep: the highest card of the shortest suit.
-    const a = position({ players: 3, hands: [['yellow-9', 'yellow-2', 'red-3', 'red-4', 'blue-1'], ['green-1', 'green-2', 'green-3', 'blue-5', 'blue-6'], ['yellow-1', 'yellow-3', 'red-1', 'red-2', 'blue-7']], leader: 0 });
+    // Leading: no sheep and a 9 or better: lead it; with a sheep: the highest card of the shortest suit. 1s are camp cards but are held back.
+    const a = position({ players: 3, hands: [['yellow-9', 'yellow-2', 'red-3', 'red-4', 'blue-2'], ['green-2', 'green-3', 'green-4', 'blue-5', 'blue-6'], ['yellow-3', 'yellow-4', 'red-5', 'red-6', 'blue-7']], leader: 0 });
     check('leading with a 9: lead the 9', act('medium', a).card === 'yellow-9');
-    const others = [['green-1', 'green-2', 'green-3', 'blue-5', 'blue-6'], ['yellow-1', 'yellow-3', 'red-1', 'red-2', 'blue-7']];
-    const b = position({ players: 3, hands: [['yellow-1', 'yellow-2', 'yellow-7', 'red-3', 'red-4', 'blue-1', 'blue-2', 'blue-5'], ...others], leader: 0 });
+    const others = [['green-2', 'green-3', 'green-4', 'blue-5', 'blue-6'], ['yellow-4', 'yellow-5', 'red-5', 'red-6', 'blue-7']];
+    const b = position({ players: 3, hands: [['yellow-2', 'yellow-3', 'yellow-7', 'red-3', 'red-4', 'blue-2', 'blue-3', 'blue-8'], ...others], leader: 0 });
     check('leading with nothing high and no sheep: the lowest card of the shortest suit', act('medium', b).card === 'red-3');
-    const c = position({ players: 3, hands: [['yellow-1', 'yellow-2', 'yellow-7', 'red-3', 'red-4', 'blue-1', 'blue-2', 'blue-5', 'jumbuck-2'], ...others], leader: 0 });
+    const c = position({ players: 3, hands: [['yellow-2', 'yellow-3', 'yellow-7', 'red-3', 'red-4', 'blue-2', 'blue-3', 'blue-8', 'jumbuck-2'], ...others], leader: 0 });
     check('leading with a sheep: the highest card of the shortest suit (void it fast)', act('medium', c).card === 'red-4');
+    // a 1 among the options when leading: held back unless a rival holds more sheep
+    const l1 = position({ players: 3, hands: [['red-1', 'red-3', 'yellow-4', 'yellow-5', 'yellow-6'], ['green-2', 'green-3', 'green-4', 'blue-5', 'blue-6'], ['yellow-7', 'yellow-8', 'blue-7', 'blue-8', 'blue-4']], leader: 0 });
+    check('leading with no sheep: the 1 (its suit is the shortest) is held back when no rival holds a sheep: it leads Red 3, not Red 1', act('medium', l1).card === 'red-3');
+    const l2 = position({ players: 3, hands: [['red-1', 'red-3', 'yellow-4', 'yellow-5', 'yellow-6'], ['green-2', 'green-3', 'green-4', 'blue-5', 'jumbuck-6'], ['yellow-7', 'yellow-8', 'blue-7', 'blue-8', 'blue-4']], leader: 0 });
+    check('leading with no sheep, a rival holds one: the 1 is wanted, stays an option, and is the lowest card of the shortest suit: it leads Red 1', act('medium', l2).card === 'red-1');
+    const only = position({ players: 3, hands: [['green-1', 'jumbuck-4', 'jumbuck-5'], ['green-2', 'green-3', 'green-4'], ['blue-7', 'blue-8', 'blue-9']], leader: 0 });
+    check('a hand of one 1 plus Jumbucks has the single lead: the 1 (offered once, taken whatever Medium thinks)', legalActionsFromView(viewFor(only, 0)).map((x) => x.card).join() === 'green-1' && act('medium', only).card === 'green-1');
+  }
+  {
+    // A 1 can win a trick: a led 1 is beaten by any higher card of its suit, and the highest is played when not last.
+    const w = position({ players: 3, hands: [['red-1', 'blue-4', 'blue-5'], ['red-6', 'red-2', 'blue-6'], ['green-2', 'green-3', 'green-4']], leader: 0 });
+    play(w, 'red-1');
+    check('following a led Red 1: Red 6 or Red 2 both beat it; not the last to play, so Medium plays the highest winner (Red 6)', w.toAct === 1 && act('medium', w).card === 'red-6');
   }
   {
     // Hidden tucker bag (V7): the estimate of rival sheep comes from looks, and the bot answers keep / return.
@@ -282,18 +266,19 @@ mark('python-match');
 mark('medium-positions');
 // ---------- 5. Hard sanity ----------
 {
-  // The third Trooper has come and seat 0 wins the trick: a grabbed sheep is caught at the full price, so leave it.
+  // Two Troopers are on the line; seat 1 must follow Yellow with its only Yellow, Yellow 1 (a Trooper): the line reaches
+  // 3 as the trick ends and seat 0 wins it. A grabbed sheep is caught at the full price, so leave it.
   const state = position({
     players: 3,
-    hands: [['yellow-9', 'yellow-5', 'red-1', 'blue-1'], ['yellow-3', 'trooper-3', 'red-2', 'blue-2'], ['yellow-4', 'green-1', 'green-2', 'blue-3']],
-    line: ['trooper-1', 'trooper-2'],
+    hands: [['yellow-9', 'yellow-5', 'red-2', 'blue-3'], ['yellow-1', 'red-4', 'blue-2'], ['yellow-4', 'green-2', 'green-3', 'blue-4']],
+    line: ['green-1', 'red-1'],
     leader: 0,
     drinking: ['jumbuck-1'],
   });
-  play(state, 'yellow-9', 'T', 'yellow-4');
+  play(state, 'yellow-9', 'yellow-1', 'yellow-4');
   const view = viewFor(state, 0);
   const choice = searchAction(view, makeRng('sanity'), {}).action;
-  check('Hard leaves the sheep when the hand is ending (a grab would be caught at price 3)', state.phase === 'grab' && choice.type === 'leave', JSON.stringify(choice));
+  check('Hard leaves the sheep when the hand is ending (a grab would be caught at price 3)', state.phase === 'grab' && state.line.length === 3 && choice.type === 'leave', JSON.stringify(choice));
   check('searching leaves the view untouched', JSON.stringify(view) === JSON.stringify(viewFor(state, 0)));
 
   // Only the view is read: a state whose hidden cards differ gives the same view, and that is all a bot receives.

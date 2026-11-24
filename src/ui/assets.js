@@ -10,6 +10,7 @@ import { cardFace, isTrooper } from '../engine/index.js';
 const BASE = 'assets/';
 
 const CAMP = ['yellow', 'green', 'red', 'blue'];
+// Icon and badge kinds. 'trooper' is not a card kind: it is the handcuffs mark for the Trooper line and the Trooper 1s.
 const KINDS = [...CAMP, 'jumbuck', 'trooper'];
 
 // Built-in id -> file table, used until (and if) assets/manifest.json loads. It mirrors the
@@ -23,14 +24,20 @@ const BUILT_IN = {
   'tricks-pile': 'tricks-pile.webp',
   'table-texture': 'table-texture.webp',
   favicon: 'favicon.png',
-  'card-trooper': 'cards/card-trooper.webp',
+  'card-back-jumbuck': 'card-back-jumbuck.webp',
 };
 for (const k of KINDS) {
   BUILT_IN[`icon-${k}`] = `icon-${k}.webp`;
   BUILT_IN[`badge-${k}`] = `badge-${k}.webp`;
 }
 for (let s = 1; s <= 5; s++) BUILT_IN[`avatar-${s}`] = `avatar-${s}.webp`;
-for (const k of CAMP) for (let n = 1; n <= 10; n++) BUILT_IN[`card-${k}-${n}`] = `cards/card-${k}-${n}.webp`;
+// The 1 of each suit is a Trooper and has its own face; every other camp card uses card-<suit>-<n>.
+// Faces are only ever asked for through the engine's cardFace(), so a swap of the Trooper art is this table
+// (and the manifest) and nothing else.
+for (const k of CAMP) {
+  BUILT_IN[`card-${k}-1-trooper-v2`] = `cards/card-${k}-1-trooper-v2.webp`;
+  for (let n = 2; n <= 10; n++) BUILT_IN[`card-${k}-${n}`] = `cards/card-${k}-${n}.webp`;
+}
 for (let n = 1; n <= 12; n++) BUILT_IN[`card-jumbuck-${n}`] = `cards/card-jumbuck-${n}.webp`;
 
 const table = new Map(Object.entries(BUILT_IN).map(([id, file]) => [id, { file, w: 0, h: 0 }]));
@@ -94,23 +101,23 @@ export function img(id, { alt = '', cls = '', label = '', w = 0, h = 0 } = {}) {
   return `<img class="${esc(cls)}" src="${url}" alt="${esc(alt)}" data-asset="${esc(id)}" data-label="${esc(text)}"${size} decoding="async" draggable="false">`;
 }
 
-/** The text on a chip standing in for a card face: 'Red 7', 'Jumbuck 4', 'Trooper'. */
+/** The text on a chip standing in for a card face: 'Red 7', 'Jumbuck 4', 'Red 1 (Trooper)'. */
 function cardLabel(card) {
-  if (isTrooper(card)) return 'Trooper';
   const i = card.indexOf('-');
-  return `${card.charAt(0).toUpperCase()}${card.slice(1, i)} ${card.slice(i + 1)}`;
+  return `${card.charAt(0).toUpperCase()}${card.slice(1, i)} ${card.slice(i + 1)}${isTrooper(card) ? ' (Trooper)' : ''}`;
 }
 
-/** A card face as an <img> (the three Troopers share one face; the aspect ratio is fixed by CSS). */
+/** A card face as an <img> (a Trooper 1 has its own face, via cardFace(); the aspect ratio is fixed by CSS). */
 export function cardImg(card, { cls = '', alt = '' } = {}) {
   return img(cardFace(card), { cls: `cardimg ${cls}`.trim(), alt, label: cardLabel(card), w: 300, h: 429 });
 }
 
-export function cardBackImg(cls = '') {
-  return img('card-back', { cls: `cardimg ${cls}`.trim(), alt: '', label: 'Card back', w: 300, h: 429 });
+/** The back of a card. `jumbuck` = the violet back of the face-down Jumbucks on the Billabong. */
+export function cardBackImg(cls = '', jumbuck = false) {
+  return img(jumbuck ? 'card-back-jumbuck' : 'card-back', { cls: `cardimg ${cls}`.trim(), alt: '', label: jumbuck ? 'Jumbuck back' : 'Card back', w: 300, h: 429 });
 }
 
-/** The suit badge (a coloured disc, the colour-blind cue): kind is yellow, green, red, blue, jumbuck or trooper. */
+/** The suit badge (a coloured disc, the colour-blind cue): kind is yellow, green, red, blue, jumbuck, or trooper (the handcuffs mark, not a card). */
 export function badgeImg(kind, cls = '') {
   return img(`badge-${kind}`, { cls: `badge-suit ${cls}`.trim(), alt: '', label: kind, w: 128, h: 128 });
 }

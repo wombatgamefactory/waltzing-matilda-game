@@ -3,7 +3,7 @@
 // One call of applyAction can play many forced moves, win the last trick, end the hand, deal the
 // next one and even end the game (R18.2). So the screen cannot simply draw `state` after each
 // action: it would jump over the last trick of every hand. Instead the UI keeps a small "board"
-// (everything that is drawn: the trooper line, the Billabong, the trick on the table, sheep in
+// (everything that is drawn: the Trooper line (the 1s played, which join it when a trick ends, R5.2), the Billabong, the trick on the table, sheep in
 // each tucker bag, hand counts, the turn) and walks the returned events over it, one frame per
 // beat, so every trick, grab and hand end is seen.
 //
@@ -20,7 +20,7 @@
 // and `handCounts: null` (other seats' sheep and card counts are not public); the screen shows the
 // viewing player's own bag from their hand.
 
-import { isJumbuck, sortCards } from '../engine/index.js';
+import { isJumbuck, isTrooper, sortCards } from '../engine/index.js';
 
 const copy = (x) => JSON.parse(JSON.stringify(x));
 
@@ -57,7 +57,7 @@ export function boardFromState(state, humanSeats = []) {
     n,
     rules: copy(state.rules),
     bankValue: state.params.bankValue,
-    troopers: state.params.troopers,
+    troopersToEnd: state.params.troopersToEnd,
     handsPerGame: state.params.handsPerGame,
     hidden,
     handNo: state.handNo,
@@ -66,7 +66,8 @@ export function boardFromState(state, humanSeats = []) {
     dealer: state.dealer,
     toAct: state.toAct,
     trickNo: state.trickNo, // completed tricks this hand
-    line: state.line.length, // Troopers on the trooper line
+    line: state.line.length, // Troopers on the Trooper line (0 to 4; the 1s of a trick in progress are not on it yet)
+    lineCards: [...state.line], // which 1s, in the order they joined (public)
     drinking: [...state.drinking],
     pileCount: hidden ? null : state.pile.length,
     tricksWon: [...state.tricksWon],
@@ -120,6 +121,7 @@ export function reduceBoard(board, ev, ctx = {}) {
       b.toAct = ev.leader;
       b.trickNo = 0;
       b.line = 0;
+      b.lineCards = [];
       b.drinking = [...ev.drinking];
       b.pileCount = b.hidden ? null : ev.pileCount;
       b.tricksWon = Array.from({ length: b.n }, () => 0);
@@ -145,10 +147,8 @@ export function reduceBoard(board, ev, ctx = {}) {
       if (b.handCounts) b.handCounts[ev.seat]--;
       if (b.hands[ev.seat]) b.hands[ev.seat] = b.hands[ev.seat].filter((c) => c !== ev.card);
       if (b.bag && isJumbuck(ev.card)) b.bag[ev.seat] = b.bag[ev.seat].filter((c) => c !== ev.card);
-      if (ev.trooper) {
-        b.line = ev.line;
-        b.fx = { trooper: ev.line, seat: ev.seat };
-      }
+      // A 1 is an ordinary card in the trick (R5.2): the line does not move until the trick ends (trick-won).
+      if (ev.trooper) b.fx = { trooperPlayed: ev.seat };
       const i = t.seats.indexOf(ev.seat);
       b.toAct = i < t.seats.length - 1 ? t.seats[i + 1] : null;
       b.last = null;
@@ -157,11 +157,11 @@ export function reduceBoard(board, ev, ctx = {}) {
     case 'trick-won': {
       const t = b.trick;
       const w = ev.winner;
-      if (w !== null) {
-        b.tricksWon[w]++;
-        b.sheepBanked[w] += ev.jumbucks;
-      }
+      b.tricksWon[w]++; // every trick has a winner (R4.13), a 1 included
+      b.sheepBanked[w] += ev.jumbucks;
       b.trickNo = ev.trickNo;
+      // R5.1: every 1 played in the trick goes to the line now, whoever played it and whether or not it won.
+      b.lineCards = [...b.lineCards, ...t.plays.filter((p) => isTrooper(p.card)).map((p) => p.card)];
       b.line = ev.line;
       const decided = copy(t);
       decided.winner = w;
@@ -170,13 +170,13 @@ export function reduceBoard(board, ev, ctx = {}) {
       decided.jumbucks = ev.jumbucks;
       decided.done = true;
       b.last = { trick: decided, event: copy(ev) };
-      b.fx = { won: w };
+      b.fx = { won: w, trooper: ev.troopers ? ev.line : 0, troopersAdded: ev.troopers || 0 };
       if (ctx.grabNext) {
         b.trick = decided;
         b.toAct = w;
       } else {
         b.trick = null;
-        b.toAct = nextLeader(b, w === null ? t.leader : w);
+        b.toAct = nextLeader(b, w);
       }
       return b;
     }
@@ -256,8 +256,8 @@ export function buildFrames(board, events, ctx) {
       }
       case 'card-played': {
         const nb = reduceBoard(b, ev, ctx);
-        if (ev.trooper) push(nb, { kind: 'trooper', hold: 750, log: ctx.describe(ev, ctx.names), logKind: 'trooper' });
-        else push(nb, { kind: 'card', hold: ev.auto ? 450 : 0 });
+        // A 1 is shown like any card (marked as a Trooper); it reaches the line when the trick ends.
+        push(nb, { kind: 'card', hold: ev.auto || ev.trooper ? 450 : 0 });
         break;
       }
       case 'trick-won': {
@@ -268,11 +268,11 @@ export function buildFrames(board, events, ctx) {
         decided.trick.byJumbuck = ev.byJumbuck;
         decided.trick.jumbucks = ev.jumbucks;
         decided.trick.done = true;
-        decided.banner = { winner: ev.winner, card: ev.card, jumbucks: ev.jumbucks, byJumbuck: ev.byJumbuck, troopers: ev.troopers };
-        push(decided, { kind: 'decided', hold: ev.winner === null ? 1000 : 1250 });
+        decided.banner = { winner: ev.winner, card: ev.card, jumbucks: ev.jumbucks, byJumbuck: ev.byJumbuck, troopers: ev.troopers, line: ev.line };
+        push(decided, { kind: 'decided', hold: 1250 });
         const grabNext = !!(events[i + 1] && events[i + 1].type === 'grab-offered');
         const nb = reduceBoard(b, ev, { ...ctx, grabNext });
-        push(nb, { kind: 'resolve', hold: grabNext ? 0 : 700, log: ctx.trickText(nb.last.trick, ev, ctx.names), logKind: 'trick' });
+        push(nb, { kind: 'resolve', hold: ev.troopers ? 1000 : (grabNext ? 0 : 700), log: ctx.trickText(nb.last.trick, ev, ctx.names), logKind: 'trick' });
         break;
       }
       case 'grab-offered':

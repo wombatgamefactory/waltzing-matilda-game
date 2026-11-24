@@ -1,12 +1,13 @@
 // hard.js - Hard bot: determinised Monte Carlo search with Medium rollouts. Level id 'hard'.
 //
 // At each real decision (a card to play, or the grab step):
-//   1. Sample worlds consistent with what this seat can see: the cards it cannot place are dealt to the other
-//      hands honouring every suit a seat has shown it lacks, the unseen Troopers go to the other seats, and the
-//      Billabong's order is shuffled (engine determinise(); the Jumbucks other seats hold are public, R17.3).
-//   2. In EACH world, play every candidate action (a card, a Trooper, grab or leave), then finish the hand with
+//   1. Sample worlds consistent with what this seat can see: the cards it cannot place (the 1s among them: they
+//      are camp cards, and at 2 and 3 players some are out of play) are dealt to the other hands honouring every
+//      suit a seat has shown it lacks, and the Billabong's order is shuffled (engine determinise(); the Jumbucks
+//      other seats hold are public, R17.3).
+//   2. In EACH world, play every candidate action (a card, grab or leave), then finish the hand with
 //      the Medium (smart.js) policy for EVERY seat, this seat included, using the real engine (applyAction), so
-//      every variant is honoured: the Billabong, the grabs, the Troopers and the reckoning are all played out.
+//      every variant is honoured: the Billabong, the grabs, the Troopers on the line and the reckoning are all played out.
 //   3. Score a rollout by the final-score margin: my running total minus the best rival's running total when the
 //      hand ends (the reckoning, with caught sheep and the penalty, is included). An action's score is the mean
 //      over worlds. The same worlds are used for every candidate (common random numbers), so the comparison

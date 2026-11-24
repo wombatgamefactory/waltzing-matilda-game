@@ -72,11 +72,19 @@ function seatCounts(seats) {
   return { human_players: humans, bot_players: levels.length, bot_levels: levels.length ? levels.join(',') : 'none' };
 }
 
+/**
+ * The rules edition: the 1s became the Troopers on 23/11/2026 (the rules change). rules_code is sent as `e2-<code>`
+ * (e.g. 'e2-std') so reports never blend games played under the old three-Trooper rules with these. The prefix
+ * passes the token filter below; ALLOWED_PARAMS is unchanged.
+ */
+export const EDITION_PREFIX = 'e2-';
+export const editionCode = (code) => `${EDITION_PREFIX}${code || 'std'}`;
+
 const baseOf = (info) => ({
   game_name: GAME_NAME,
   player_count: info.players,
   ...seatCounts(info.seats || []),
-  rules_code: info.rulesCode || 'std',
+  rules_code: editionCode(info.rulesCode),
 });
 const secondsSince = (t) => Math.max(0, Math.round((clock() - t) / 1000));
 
@@ -147,7 +155,7 @@ export function trackStatsViewed() { send('stats_viewed', { game_name: GAME_NAME
 export function trackStatsExported() { send('stats_exported', { game_name: GAME_NAME }); }
 export function trackRulesOpened() { send('rules_opened', { game_name: GAME_NAME }); }
 export function trackVariantChanged(info) {
-  send('variant_changed', { game_name: GAME_NAME, player_count: info && info.players, rules_code: info && info.rulesCode });
+  send('variant_changed', { game_name: GAME_NAME, player_count: info && info.players, rules_code: editionCode(info && info.rulesCode) });
 }
 
 /**

@@ -216,7 +216,12 @@ legend { font-weight: 700; padding: 0; margin-bottom: 4px; }
 .tslot__n { position: absolute; right: 2px; bottom: 0; font-size: 0.65rem; font-weight: 800; color: var(--ink-soft); }
 .tslot.is-filled { border: 2px solid var(--ink); background: var(--s-trooper); box-shadow: 0 2px 0 var(--ink); }
 .tslot.is-filled .tslot__icon { opacity: 1; }
-.tslot.is-filled .tslot__n { color: var(--ink); }
+.tslot--yellow.is-filled { background: var(--s-yellow); }
+.tslot--green.is-filled { background: var(--s-green); }
+.tslot--red.is-filled { background: var(--s-red); }
+.tslot--blue.is-filled { background: var(--s-blue); }
+.tslot--extra.is-filled { border-color: var(--red-dark); box-shadow: 0 2px 0 var(--red-dark), 0 0 0 2px var(--red); }
+.tslot.is-filled .tslot__n { color: var(--ink); background: var(--paper); border-radius: 6px; padding: 0 3px; right: 1px; bottom: 1px; }
 .troopers__price { margin: 2px 0 0; font-size: 0.9rem; }
 .troopers__price small { display: block; color: var(--ink-soft); }
 .troopers__note { margin: 2px 0 0; font-size: 0.78rem; color: var(--ink-soft); font-style: italic; }
@@ -236,7 +241,6 @@ legend { font-weight: 700; padding: 0; margin-bottom: 4px; }
 .tplay.is-trump .tplay__card .cardimg { box-shadow: 0 0 0 3px var(--s-jumbuck); border-radius: 6%; }
 .tplay.is-winner .tplay__card .cardimg { box-shadow: 0 0 0 4px var(--good), 0 0 16px rgba(47, 122, 69, 0.7); border-radius: 6%; animation: pop 0.5s ease-out; }
 .tplay.is-lost { opacity: 0.6; }
-.tplay.is-trooper .tplay__card .cardimg { filter: grayscale(0.25) drop-shadow(0 1px 3px rgba(58, 34, 16, 0.5)); }
 .trick__msg { margin: 6px 0 0; text-align: center; min-height: 1.5em; font-size: 0.9rem; color: var(--ink-soft); }
 .trick__msg.is-banner { font-weight: 800; color: var(--ink); }
 body[data-busy='1'] .area-centre { cursor: pointer; }

@@ -165,12 +165,12 @@ async function playSome(page, count) {
   check('analytics: values are numbers or short tokens', calls.every((c) => Object.values(c[2] || {}).every((v) => typeof v === 'number' || /^[A-Za-z0-9_,.+-]{1,60}$/.test(v))));
   check('analytics: stats_exported fired for csv and json', names.filter((n) => n === 'stats_exported').length === 2);
   const ge = calls.filter((c) => c[1] === 'game_end').map((c) => c[2]);
-  check('analytics: game_end carries the result summary, rules_code and counts', ge.length === 2 && ge[0].rules_code === 'std' && ge[1].rules_code === 'pen-flat-2+bank-2' && ge[0].player_count === 4 && ge[0].hands === 4 && ge[1].hands === 3 && ge.every((g) => g.game_name === 'waltzing-matilda' && Number.isInteger(g.winning_score) && Number.isInteger(g.winning_margin) && /^(easy|shared)$/.test(g.winner_seat_type) && /^(yes|no)$/.test(g.tiebreak_used) && g.trump_trick_pct >= 0 && g.trump_trick_pct <= 100 && Number.isInteger(g.sheep_caught) && Number.isInteger(g.sheep_grabbed) && g.human_players === 0 && g.human_rank === undefined && g.bot_levels.startsWith('easy')), JSON.stringify(ge));
+  check('analytics: game_end carries the result summary, rules_code and counts', ge.length === 2 && ge[0].rules_code === 'e2-std' && ge[1].rules_code === 'e2-pen-flat-2+bank-2' && ge[0].player_count === 4 && ge[0].hands === 4 && ge[1].hands === 3 && ge.every((g) => g.game_name === 'waltzing-matilda' && Number.isInteger(g.winning_score) && Number.isInteger(g.winning_margin) && /^(easy|shared)$/.test(g.winner_seat_type) && /^(yes|no)$/.test(g.tiebreak_used) && g.trump_trick_pct >= 0 && g.trump_trick_pct <= 100 && Number.isInteger(g.sheep_caught) && Number.isInteger(g.sheep_grabbed) && g.human_players === 0 && g.human_rank === undefined && g.bot_levels.startsWith('easy')), JSON.stringify(ge));
   check('analytics: game_end matches the stored record', ge[0].winning_score === stored[0].winning_score && ge[0].winning_margin === stored[0].margin && ge[1].winning_score === stored[1].winning_score && ge[0].tricks === stored[0].tricks && ge[0].sheep_caught === stored[0].sheep_caught && ge[1].sheep_grabbed === stored[1].sheep_grabbed);
   const he = calls.filter((c) => c[1] === 'hand_end').map((c) => c[2]);
   check('analytics: hand_end carries trooper_end and sheep counts, matching the store', he.length === 7 && he.every((h) => /^(yes|no)$/.test(h.trooper_end) && Number.isInteger(h.sheep_caught) && Number.isInteger(h.sheep_grabbed)) && he.filter((h) => h.trooper_end === 'yes').length === stored[0].trooper_ends + stored[1].trooper_ends);
   const ve = calls.filter((c) => c[1] === 'variant_changed').map((c) => c[2]);
-  check('analytics: variant_changed for the switch and for the reset', ve.length >= 2 && ve.some((v) => v.rules_code.includes('drink-2')) && ve[ve.length - 1].rules_code === 'std' && ve.every((v) => Object.keys(v).sort().join() === 'game_name,player_count,rules_code'), JSON.stringify(ve));
+  check('analytics: variant_changed for the switch and for the reset', ve.length >= 2 && ve.some((v) => v.rules_code.includes('drink-2')) && ve[ve.length - 1].rules_code === 'e2-std' && ve.every((v) => Object.keys(v).sort().join() === 'game_name,player_count,rules_code'), JSON.stringify(ve));
   check('analytics: nothing sent says who won by name', !JSON.stringify(calls).match(/bot 1|Player|You/));
 
   // the clear button, with a confirm
@@ -276,6 +276,25 @@ async function playSome(page, count) {
   check('no gtag: game completes', (await page.locator('.end--game').count()) === 1);
   await openStats(page, '.end');
   check('no gtag: the game is still recorded locally', /^\s*1\s+game played/.test(await page.textContent('.dialog .st__lead')));
+  await page.close();
+}
+
+// ---------- games saved before the 1s became the Troopers ----------
+{
+  // A record with no `edition` was played under the old rules: it is kept, labelled as old rules, and left out of "All games".
+  const old = { v: 1, id: 'old1', date: '2026-11-20T10:00:00.000Z', players: 3, seed: '1', rules: {}, rules_code: 'std', seats: [{ seat: 0, type: 'human', level: null }, { seat: 1, type: 'bot', level: 'easy' }, { seat: 2, type: 'bot', level: 'easy' }], hand_scores: [[3, 2, 1], [1, 2, 3], [2, 2, 2]], hand_log: [], totals: [6, 6, 6], caught: [0, 0, 0], ranking: [], winners: [0, 1, 2], shared: true, tiebreak_used: false, tied_on_total: true, winning_score: 6, margin: 0, hands: 3, tricks: 20, jumbuck_tricks: 4, sheep_grabbed: 2, sheep_caught: 1, trooper_ends: 2, out_ends: 1, seconds: 100 };
+  const page = await newPage(`try { if (!localStorage.getItem(${JSON.stringify(STORE)})) localStorage.setItem(${JSON.stringify(STORE)}, ${JSON.stringify(JSON.stringify({ v: 1, games: [old] }))}); } catch (e) { /* none */ }`);
+  await start(page, { players: 3, seed: 61 });
+  await finish(page);
+  await openStats(page, '.end');
+  const lead = await page.textContent('.dialog .st__lead');
+  check('old games: the headline figures count only the new game', /^\s*1\s+game played/.test(lead), lead);
+  const optText = await page.$$eval('[data-action=stats-filter] option', (o) => o.map((x) => x.textContent.trim()));
+  check('old games: "All games (1)" counts the current rules; the old game is its own "old rules" entry', optText[0] === 'All games (1)' && optText.some((t) => /^Standard rules \(old rules\) \(1\)$/.test(t)) && optText.includes('Standard rules (1)'), optText.join(' | '));
+  await page.selectOption('[data-action=stats-filter]', 'v1-std');
+  check('old games: choosing the old-rules entry shows that game', /^\s*1\s+game played under Standard rules \(old rules\)/.test(await page.textContent('.dialog .st__lead')), await page.textContent('.dialog .st__lead'));
+  const stored = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)).games, STORE);
+  check('old games: both records are kept; the new one carries edition 2', stored.length === 2 && stored[1].edition === 2 && stored[1].rules_code === 'std', JSON.stringify(stored.map((g) => [g.id, g.edition, g.rules_code])));
   await page.close();
 }
 

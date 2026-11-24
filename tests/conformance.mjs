@@ -1,3 +1,5 @@
+// RETIRED 23/11/2026: not run by `npm test` (see run-all.mjs). It replays Python-simulator games recorded under the old three-card
+// Trooper rules, which the engine no longer plays. Kept for the record of the v1 rules; it fails against the current engine by design.
 // conformance.mjs - replays games recorded from the Python simulator's engine and requires the
 // same legal options at every decision, forced plays, trick winners, Jumbuck wins, grab steps
 // (offered exactly when the Python offered one, taking the same sheep), end reasons, trooper

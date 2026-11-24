@@ -19,12 +19,17 @@
 /** The four camp suits in code order (R1.3): Python suit indices 0..3. */
 export const SUITS = ['yellow', 'green', 'red', 'blue'];
 
-/** The trump suit and the specials (R1.3: Python suit ids 4 and 5). */
+/** The trump suit (R1.3). */
 export const JUMBUCK = 'jumbuck';
+/**
+ * 'trooper' is NOT a card suit any more (spec v2, R1.8): the Troopers are the 1s of the four camp suits.
+ * The word remains only as the name of the line's icon / kind in the UI (SUIT_NAMES, SUIT_ICONS); no card id
+ * has it as a prefix and it is not in SUIT_ORDER.
+ */
 export const TROOPER = 'trooper';
 
-/** Every card kind in display / sort order (R1.3). */
-export const SUIT_ORDER = [...SUITS, JUMBUCK, TROOPER];
+/** Every card suit in display / sort order (R1.3): the four camp suits, then the Jumbucks. */
+export const SUIT_ORDER = [...SUITS, JUMBUCK];
 
 export const SUIT_NAMES = { yellow: 'Yellow', green: 'Green', red: 'Red', blue: 'Blue', jumbuck: 'Jumbuck', trooper: 'Trooper' };
 
@@ -36,11 +41,12 @@ export const CONSTANTS = {
   CAMP_MIN: 1,
   CAMP_MAX: 10, // R1.1
   JUMBUCK_MAX: 12, // R1.1: Jumbucks 1..12
-  TROOPER_COUNT: 3, // R1.1
+  TROOPER_VALUE: 1, // R1.8: a Trooper is a camp card of this value (the 1 of each suit)
+  TROOPERS_TO_END: 3, // R5.3, R7.1: a line of this many or more ends the hand (it can reach 4, R5.6). NOT a count of Troopers in the game.
   MIN_PLAYERS: 2, // R1.6
   MAX_PLAYERS: 5,
   HAND_SIZE_BY_COUNT: { 2: 12, 3: 12, 4: 10, 5: 8 }, // R3.3
-  PENALTY_MIN: 1, // R8.4: per-trooper, minimum 1
+  PENALTY_MIN: 1, // R8.4: per-trooper, minimum 1 (no cap: a line of 4 costs 4)
   FLAT_PENALTY: 2, // RV1.2
   THIRD_FOUR_PENALTY: 4, // RV1.3
   BANK_VALUE: 1, // R8.2 (V2 '2' doubles it)
@@ -60,39 +66,34 @@ export const CONSTANTS = {
  * @property {object} valueLabels   value -> short label for a settings panel
  * @property {string} description   one-sentence rule text
  * @property {number[]} [onlyFor]   player counts at which the switch has any effect
- * @property {string} [python]      what the Python simulator supports
  */
 
 /** @type {VariantDef[]} */
 export const VARIANTS = [
   { id: 'V1', name: 'PENALTY', code: 'pen', values: ['per-trooper', 'flat-2', 'third-4'], implemented: ['per-trooper', 'flat-2', 'third-4'],
     default: 'per-trooper', rule: 'R8.4, RV1', label: 'Caught-sheep penalty',
-    valueLabels: { 'per-trooper': '1 per Trooper on the line (min 1)', 'flat-2': 'Always 2', 'third-4': 'Per Trooper, but 4 if the third ends it' },
-    description: 'What each Jumbuck still in your hand costs at the end of a hand.', python: 'per-trooper only (pen=1)' },
+    valueLabels: { 'per-trooper': '1 per Trooper on the line (min 1)', 'flat-2': 'Always 2', 'third-4': 'Per Trooper, but 4 if the Troopers end the hand' },
+    description: 'What each Jumbuck still in your hand costs at the end of a hand.' },
   { id: 'V2', name: 'BANK', code: 'bank', values: ['1', '2'], implemented: ['1', '2'],
     default: '1', rule: 'R8.2, RV2', label: 'Banked sheep',
     valueLabels: { 1: '+1 each', 2: '+2 each' },
-    description: 'Points for each Jumbuck in the tricks you won (the trick itself is always +1).', python: '1 only' },
+    description: 'Points for each Jumbuck in the tricks you won (the trick itself is always +1).' },
   { id: 'V3', name: 'JUMBUCKS', code: 'jumb', values: ['12', '9', '6'], implemented: ['12', '9', '6'],
     default: '12', rule: 'R3.1, RV3', label: 'Jumbucks (2 players)', onlyFor: [2],
     valueLabels: { 12: 'All 12', 9: 'Jumbucks 1-9', 6: 'Jumbucks 1-6' },
-    description: 'At two players only, fewer Jumbucks go on the Billabong (the lowest ones are kept).', python: 'yes (Cfg(jumbucks=N))' },
+    description: 'At two players only, fewer Jumbucks go on the Billabong (the lowest ones are kept).' },
   { id: 'V4', name: 'DRINKING', code: 'drink', values: ['1', '2'], implemented: ['1', '2'],
     default: '1', rule: 'R3.1, R6.3, RV4', label: 'Sheep drinking',
     valueLabels: { 1: 'One face up', 2: 'Two face up, grab either' },
-    description: 'How many Jumbucks are face up on the Billabong for a trick winner to grab.', python: 'no' },
-  { id: 'V5', name: 'TROOPER_PLAY', code: 'tplay', values: ['any', 'void'], implemented: ['any', 'void'],
-    default: 'any', rule: 'R4.8, RV5', label: 'Trooper play',
-    valueLabels: { any: 'Any time instead of following', void: 'Only when you cannot follow' },
-    description: 'When a Trooper may be played to a trick that has a led suit.', python: 'any only' },
+    description: 'How many Jumbucks are face up on the Billabong for a trick winner to grab.' },
   { id: 'V6', name: 'HAND_END', code: 'end', values: ['first-out', 'all-clear'], implemented: ['first-out', 'all-clear'],
     default: 'first-out', rule: 'R7.1, RV6', label: 'Hand end',
     valueLabels: { 'first-out': 'First player out of cards', 'all-clear': 'Everyone without sheep is out' },
-    description: 'first-out: the hand ends when any player has no cards; all-clear: players with no cards sit out until only sheep holders have cards.', python: 'first-out only' },
+    description: 'first-out: the hand ends when any player has no cards; all-clear: players with no cards sit out until only sheep holders have cards.' },
   { id: 'V7', name: 'THIRD_TWIST', code: 'twist', values: ['none', 'hidden'], implemented: ['none', 'hidden'],
     default: 'none', rule: 'RV7', label: 'Third twist',
     valueLabels: { none: 'None', hidden: 'Hidden tucker bag (playtest only)' },
-    description: 'hidden: Jumbucks wait face down; a trick winner looks at the top one and secretly keeps it or slides it under the pile.', python: 'no' },
+    description: 'hidden: Jumbucks wait face down; a trick winner looks at the top one and secretly keeps it or slides it under the pile.' },
 ];
 
 /** Standard-rules values by name. Mutable on purpose (runtime probes); see header. */
@@ -152,7 +153,7 @@ export function rulesCode(rules, n) {
  * The numbers a rules object implies at player count n, read from CONSTANTS now
  * (stored at state.params by createGame).
  * @returns {{ n:number, handSize:number, handsPerGame:number, jumbucks:number, drinking:number,
- *   bankValue:number, troopers:number, campDealt:number, campOut:number, hidden:boolean }}
+ *   bankValue:number, troopersToEnd:number, campDealt:number, campOut:number, hidden:boolean }}
  *   jumbucks: Jumbucks on the Billabong (1..jumbucks, RV3.2); drinking: face-up count (0 under hidden).
  */
 export function deriveParams(rules, n) {
@@ -160,9 +161,8 @@ export function deriveParams(rules, n) {
     throw new Error(`Waltzing Matilda needs ${CONSTANTS.MIN_PLAYERS} to ${CONSTANTS.MAX_PLAYERS} players, got ${n}`);
   }
   const handSize = CONSTANTS.HAND_SIZE_BY_COUNT[n];
-  const troopers = CONSTANTS.TROOPER_COUNT;
   const campTotal = SUITS.length * (CONSTANTS.CAMP_MAX - CONSTANTS.CAMP_MIN + 1);
-  const campDealt = n * handSize - troopers; // R3.3
+  const campDealt = n * handSize; // R3.3: every dealt card is a camp card (the 1s are Troopers among them)
   if (campDealt > campTotal || campDealt < 0) throw new Error(`Hand size ${handSize} x ${n} players does not fit the deck`);
   const hidden = rules.THIRD_TWIST === 'hidden';
   return {
@@ -172,7 +172,7 @@ export function deriveParams(rules, n) {
     jumbucks: n === 2 ? Number(rules.JUMBUCKS) : CONSTANTS.JUMBUCK_MAX, // RV3.1
     drinking: hidden ? 0 : (rules.DRINKING === '2' ? 2 : CONSTANTS.DRINKING_COUNT), // R3.1, RV4, RV7.2
     bankValue: rules.BANK === '2' ? 2 : CONSTANTS.BANK_VALUE, // R8.2, RV2
-    troopers,
+    troopersToEnd: CONSTANTS.TROOPERS_TO_END, // R5.3: a line of this many or more ends the hand
     campDealt,
     campOut: campTotal - campDealt,
     hidden,

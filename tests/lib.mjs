@@ -1,6 +1,6 @@
 // lib.mjs - a tiny check harness shared by the suites (no framework), plus game helpers.
 
-import { createGame, applyAction, fullDeck, sortCards, campDeck, jumbuckDeck, isTrooper, CONSTANTS } from '../src/engine/index.js';
+import { createGame, applyAction, fullDeck, sortCards, campDeck, jumbuckDeck, CONSTANTS } from '../src/engine/index.js';
 
 export function suite(name) {
   let pass = 0;
@@ -24,8 +24,9 @@ export const throws = (fn, re) => { try { fn(); return false; } catch (e) { retu
 
 /**
  * A hand-built position in the middle of a hand, phase 'play', no trick started.
- * Cards not placed anywhere go to `out` (camp cards and, as a test fiction, any Trooper not in
- * a hand or on `line`) or the Billabong (Jumbucks), so card conservation holds.
+ * Cards not placed anywhere go to `out` (camp cards) or the Billabong (Jumbucks), so card
+ * conservation holds (52 cards). A Trooper is a 1 (R1.8): name it explicitly ('red-1') in a hand
+ * or on `line`. Avoid 1s in a hand unless the test is about Troopers: a 1 played goes to the line.
  * @param {object} o
  * @param {number} [o.players]       default 4
  * @param {string[][]} o.hands       cards in hand by seat
@@ -33,7 +34,7 @@ export const throws = (fn, re) => { try { fn(); return false; } catch (e) { retu
  * @param {object} [o.rules]
  * @param {string[]} [o.drinking]    face-up Jumbucks (default: the lowest unplaced Jumbuck(s), per params.drinking)
  * @param {string[]} [o.pile]        face-down Jumbucks, top first (default: the rest, ascending)
- * @param {string[]} [o.line]        Troopers already on the line (default: every Trooper not in a hand)
+ * @param {string[]} [o.line]        1s already on the line (default: none)
  * @param {string[][]} [o.won]       won-trick cards by seat (default empty)
  * @param {number} [o.handNo]        default 0
  */
@@ -53,9 +54,7 @@ export function position({ players = 4, hands, leader = 0, rules = {}, drinking 
   g.pile = pile ? [...pile] : freeJ.filter((c) => !placed.has(c));
   for (const c of g.pile) placed.add(c);
   g.removed = jumbuckDeck(CONSTANTS.JUMBUCK_MAX).slice(g.params.jumbucks);
-  // Test fiction: Troopers placed nowhere else wait with the camp cards out of play, so a
-  // position can have fewer than three Troopers in the game (never in a real deal).
-  g.out = [...campDeck(), 'trooper-1', 'trooper-2', 'trooper-3'].filter((c) => !placed.has(c));
+  g.out = campDeck().filter((c) => !placed.has(c));
   g.tricksWon = hands.map(() => 0);
   g.banked = hands.map(() => 0);
   g.grabs = hands.map(() => 0);
@@ -69,23 +68,17 @@ export function position({ players = 4, hands, leader = 0, rules = {}, drinking 
 }
 
 /**
- * Plays actions in order, each by whoever is to act. A string is a card ('red-7', or 'T' for
- * any Trooper the actor holds); objects are passed as they are ({ type: 'grab', card }, ...).
- * A card that the engine already auto-played (single legal option, R18.2) is skipped.
- * Returns all events.
+ * Plays actions in order, each by whoever is to act. A string is a card ('red-7', 'blue-1'); objects are
+ * passed as they are ({ type: 'grab', card }, ...). A card that the engine already auto-played (single
+ * legal option, R18.2) is skipped. Returns all events.
  */
 export function play(state, ...moves) {
   let events = [];
   for (const m of moves) {
     if (typeof m === 'string') {
-      const autoHit = events.some((e) => e.type === 'card-played' && e.auto && !e._used && (e.card === m || (m === 'T' && isTrooper(e.card))));
-      if (autoHit) {
-        const e = events.find((x) => x.type === 'card-played' && x.auto && !x._used && (x.card === m || (m === 'T' && isTrooper(x.card))));
-        e._used = true;
-        continue;
-      }
-      const card = m === 'T' ? state.hands[state.toAct].find(isTrooper) : m;
-      events = events.concat(applyAction(state, { type: 'play', card }));
+      const e = events.find((x) => x.type === 'card-played' && x.auto && !x._used && x.card === m);
+      if (e) { e._used = true; continue; }
+      events = events.concat(applyAction(state, { type: 'play', card: m }));
     } else {
       events = events.concat(applyAction(state, m));
     }
@@ -94,8 +87,8 @@ export function play(state, ...moves) {
 }
 
 /**
- * Every card's location: returns { ok, problem }. R12.1: each of the 55 cards is in exactly
- * one of hands, the current trick (non-Trooper plays), won-trick piles, the Billabong pile,
+ * Every card's location: returns { ok, problem }. R12.1: each of the 52 cards is in exactly
+ * one of hands, the current trick (EVERY play, a 1 included, R12.1), won-trick piles, the Billabong pile,
  * the drinking jumbuck(s), the trooper line, the camp cards out, the Jumbucks removed (V3).
  */
 const DECK = new Set(fullDeck());
@@ -105,7 +98,7 @@ export function conservation(state) {
   let count = 0;
   const add = (c) => { fast.add(c); count++; };
   for (const h of state.hands) for (const c of h) add(c);
-  if (state.trick) for (const p of state.trick.plays) if (!isTrooper(p.card)) add(p.card);
+  if (state.trick) for (const p of state.trick.plays) add(p.card);
   for (const w of state.won) for (const c of w) add(c);
   for (const c of state.pile) add(c);
   for (const c of state.drinking) add(c);
@@ -124,7 +117,7 @@ function conservationDetail(state) {
   const seen = new Map();
   const places = [];
   state.hands.forEach((h, s) => h.forEach((c) => places.push([c, `hand ${s}`])));
-  if (state.trick) state.trick.plays.forEach((p) => { if (!isTrooper(p.card)) places.push([p.card, 'trick']); });
+  if (state.trick) state.trick.plays.forEach((p) => places.push([p.card, 'trick']));
   state.won.forEach((w, s) => w.forEach((c) => places.push([c, `won ${s}`])));
   state.pile.forEach((c) => places.push([c, 'pile']));
   state.drinking.forEach((c) => places.push([c, 'drinking']));

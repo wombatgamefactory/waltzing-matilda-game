@@ -5,9 +5,16 @@
 // One key, `waltzing-matilda-stats-v1`, holds { v: 1, games: [...] }, newest last, capped at
 // MAX_GAMES (oldest dropped).
 //
+// EDITIONS. The 1s became the Troopers on 23/11/2026 (the rules change), so older games were played under other
+// rules. STORE_VERSION is NOT bumped (load() returns an empty store on a version mismatch and the next addGame
+// would overwrite the player's history). Instead every record carries `edition`: new records say 2; a record
+// with no edition is an old-rules record and is given edition 1 and the rules code `v1-<code>` when it is read
+// (normaliseRecord, idempotent). summarise()'s 'all' covers edition 2 only; the old games stay as their own
+// rows in the by-rules table (`v1-std` ...) and can be chosen in the rules filter.
+//
 // Game record (schema 1), one per finished game:
-//   v, id, date (ISO), players, seed (string),
-//   rules {PENALTY ... THIRD_TWIST}, rules_code ('std' or e.g. 'pen-flat-2+bank-2'),
+//   v, id, date (ISO), players, seed (string), edition (2; 1 = played under the old rules),
+//   rules {PENALTY ... THIRD_TWIST}, rules_code ('std' or e.g. 'pen-flat-2+bank-2'; 'v1-std' ... for edition 1),
 //   seats [{ seat, type: 'human'|'bot', level: null|'easy'|'medium'|'hard', name? }]  (name only for a
 //     human who typed one),
 //   hand_scores [[score by seat] by hand], hand_log [per hand: end_reason ('troopers'|'out'),
@@ -25,6 +32,22 @@ import { VARIANTS, DEFAULT_RULES } from '../engine/index.js';
 export const STORE_KEY = 'waltzing-matilda-stats-v1';
 export const STORE_VERSION = 1;
 export const MAX_GAMES = 2000;
+/** The rules edition new records are written under (the 1s are the Troopers). */
+export const EDITION = 2;
+export const OLD_RULES_PREFIX = 'v1-';
+
+/**
+ * A record from the store, edition-stamped. A record with no `edition` was played under the old rules: it gets
+ * edition 1 and the code `v1-<code>`. Idempotent: running it again changes nothing. Returns the same object.
+ */
+export function normaliseRecord(g) {
+  if (!g || typeof g !== 'object') return g;
+  if (g.edition === undefined || g.edition === null) {
+    g.edition = 1;
+    if (typeof g.rules_code === 'string' && !g.rules_code.startsWith(OLD_RULES_PREFIX)) g.rules_code = `${OLD_RULES_PREFIX}${g.rules_code}`;
+  }
+  return g;
+}
 
 const empty = () => ({ v: STORE_VERSION, games: [] });
 
@@ -42,7 +65,7 @@ export function createStatsStore(getStorage = defaultStorage) {
       if (!raw) return empty();
       const data = JSON.parse(raw);
       if (!data || data.v !== STORE_VERSION) return empty();
-      return { v: STORE_VERSION, games: Array.isArray(data.games) ? data.games.filter(isRecord) : [] };
+      return { v: STORE_VERSION, games: Array.isArray(data.games) ? data.games.filter(isRecord).map(normaliseRecord) : [] };
     } catch { return empty(); }
   }
 
@@ -117,6 +140,7 @@ export function createRecorder(store, now = () => Date.now()) {
       const d = new Date(now());
       const rec = {
         v: STORE_VERSION,
+        edition: EDITION,
         id: `g${d.getTime().toString(36)}-${String(info.seed).slice(0, 12)}`,
         date: d.toISOString(),
         players: st.n,
@@ -222,8 +246,9 @@ const tally = () => ({ seats: 0, wins: 0 });
  * always covers every game so the codes can be compared side by side.
  */
 export function summarise(allGames, filter = 'all') {
-  const games = (allGames || []).filter(isRecord);
-  const sel = filter === 'all' ? games : games.filter((g) => g.rules_code === filter);
+  const games = (allGames || []).filter(isRecord).map(normaliseRecord);
+  // 'all' = the current rules only (edition 2); old-rules games are chosen by their own code ('v1-std' ...).
+  const sel = filter === 'all' ? games.filter((g) => g.edition === EDITION) : games.filter((g) => g.rules_code === filter);
 
   const byKind = Object.fromEntries(KINDS.map((k) => [k, tally()]));
   const bySeat = Array.from({ length: 5 }, tally);
@@ -276,7 +301,9 @@ export function summarise(allGames, filter = 'all') {
 
   return {
     total: sel.length,
-    allTotal: games.length,
+    allTotal: games.length, // every stored game, old rules included
+    currentTotal: games.filter((g) => g.edition === EDITION).length, // what the 'all' filter covers (the current rules)
+    oldTotal: games.filter((g) => g.edition !== EDITION).length, // games played under the old rules (the v1- rows)
     filter,
     codes: byRules.map((r) => ({ code: r.code, games: r.games })),
     byKind, bySeat, humanVs, byPlayers, ties, byRules,

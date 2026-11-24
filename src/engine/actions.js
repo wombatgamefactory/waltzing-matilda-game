@@ -5,26 +5,26 @@
 //
 // After the action, every decision that has exactly ONE legal option is applied at once and
 // its events carry `auto: true` (R18.2): e.g. the only card of the led suit, a hand of one
-// card, a hand of Troopers only. The grab step always has two or more options, so it is never
+// card, a forced 1. The grab step always has two or more options, so it is never
 // automatic. Hand ends and the next deal happen inside the same call.
 //
-// Order of events at the end of a trick (R7.2): the trick is complete -> its Troopers are on
-// the line (already, R5.2) -> the winner is found (none for a trick of Troopers only, R4.14)
-// -> the winner takes the trick -> the winner's grab decision, if the Billabong is not empty
-// (phase 'grab', also on the last trick of the hand, R6.7) -> the hand-end check (third
-// Trooper first, then a player out of cards) -> the winner (or, with no winner, the same
-// leader) leads the next trick.
+// Order of events at the end of a trick (R7.2): the last card is played -> the winner is found
+// (the 1s are ordinary cards: a 1 can win) -> every 1 played in the trick moves to the line, in play
+// order (R5.1, R5.2; `state.line` does not move while a trick is in progress) -> the winner takes the
+// other cards (R6.1) -> the winner's grab decision, if the Billabong is not empty (phase 'grab', also on
+// the last trick of the hand, R6.7) -> the hand-end check (a line of three or more first, then a player
+// out of cards) -> the winner leads the next trick. Every trick has a winner (R4.13).
 //
 // A completed trick (state.tricks, and handLog[h].tricks) is:
 //   { n, leader, seats, ledSuit, plays: [{ seat, card, trump }], winner, winningCard,
 //     byJumbuck, jumbucks, troopers, lineAfter, grab }
 //   seats     the seats that took part, in play order (all n, except under V6 all-clear)
-//   ledSuit   suit set by the first non-Trooper card (R4.1), or null (a trick of Troopers only)
+//   ledSuit   suit of the first card played (R4.1)
 //   trump     a Jumbuck played to a camp-suit lead (R4.9)
-//   winner    seat, or null when every card was a Trooper (R4.14)
-//   jumbucks  Jumbucks in the trick (banked by the winner, R8.2); troopers: Troopers played
-//   lineAfter the trooper line count after the trick
-//   grab      null (no grab step: no winner or an empty Billabong), else
+//   winner    seat (never null: R4.13); winningCard may be a 1, which then went to the line (R6.1)
+//   jumbucks  Jumbucks in the trick (banked by the winner, R8.2); troopers: 1s played in the trick (all went to the line)
+//   lineAfter the trooper line count after the trick (0 to 4)
+//   grab      null (no grab step: the Billabong was empty), else
 //             { seat, card }       card = the Jumbuck grabbed, or null if left (V7 none), or
 //             { seat, card, kept } V7 hidden: card = the Jumbuck looked at (secret), kept true/false
 
@@ -87,17 +87,15 @@ function playCard(state, card, events, auto) {
   }
   const t = state.trick;
   state.hands[seat] = state.hands[seat].filter((c) => c !== card);
-  const trooper = isTrooper(card);
   let lead = false;
-  if (trooper) {
-    state.line.push(card); // R5.1, R5.2: on the line at once
-    state.measures.troopersPlayed[seat]++;
-  } else if (t.ledSuit === null) {
-    t.ledSuit = cardSuit(card); // R4.1: the first non-Trooper card sets the led suit
+  if (t.ledSuit === null) {
+    t.ledSuit = cardSuit(card); // R4.1: the first card played sets the led suit (a led 1 sets its own suit)
     lead = true;
   }
+  const trooper = isTrooper(card);
   const trump = isJumbuck(card) && t.ledSuit !== JUMBUCK; // R4.9, R4.10
   t.plays.push({ seat, card, trump });
+  // R5.2: a 1 is a card in the trick; it joins the line only when the trick ends (resolveTrick), so state.line is unchanged here.
   if (events) {
     events.push({ type: 'card-played', handNo: state.handNo, trickNo: t.n, seat, card, asLeader: t.plays.length === 1, setsSuit: lead,
       ledSuit: t.ledSuit, trooper, trump, line: state.line.length, auto });
@@ -113,43 +111,44 @@ function playCard(state, card, events, auto) {
 function resolveTrick(state, events) {
   const t = state.trick;
   const m = state.measures;
-  const win = trickWinner(t.plays, t.ledSuit); // R4.11
+  const win = trickWinner(t.plays, t.ledSuit); // R4.11: a 1 is an ordinary card and can win
+  if (win === null) throw new Error('R4.13: a completed trick has no winner'); // cannot happen: the led card is always a candidate
+  const w = win.seat;
   const jumbucks = t.plays.filter((p) => isJumbuck(p.card)).length;
-  const troopers = t.plays.filter((p) => isTrooper(p.card)).length;
-  const record = { ...t, seats: [...t.seats], plays: t.plays.map((p) => ({ ...p })), winner: win ? win.seat : null, winningCard: win ? win.card : null,
-    byJumbuck: win ? win.byJumbuck : false, jumbucks, troopers, lineAfter: state.line.length, grab: null };
-  if (win) {
-    const w = win.seat;
-    state.won[w].push(...t.plays.filter((p) => !isTrooper(p.card)).map((p) => p.card)); // R6.1, R12.2
-    state.tricksWon[w]++;
-    state.banked[w] += jumbucks; // R8.2: every Jumbuck in the trick, whoever played it
-    m.tricks++;
-    m.tricksWon[w]++;
-    m.banked[w] += jumbucks;
-    if (win.byJumbuck) { m.jumbuckTricks++; m.jumbuckTricksWon[w]++; }
-    if (w === t.leader) m.leaderWins++;
-    // Longest run (R8.6): as the Python, a trick with no winner neither extends nor breaks a run.
-    const r = state.run;
-    r.length = r.seat === w ? r.length + 1 : 1;
-    r.seat = w;
-    r.best = Math.max(r.best, r.length);
-  } else {
-    m.noWinnerTricks++; // R4.14
+  const trooperPlays = t.plays.filter((p) => isTrooper(p.card));
+  // R5.1, R5.2, R7.2 step 3: every 1 played goes to the line now, in play order, before the grab step and the hand-end check.
+  for (const p of trooperPlays) {
+    state.line.push(p.card);
+    m.troopersPlayed[p.seat]++;
   }
+  const record = { ...t, seats: [...t.seats], plays: t.plays.map((p) => ({ ...p })), winner: w, winningCard: win.card,
+    byJumbuck: win.byJumbuck, jumbucks, troopers: trooperPlays.length, lineAfter: state.line.length, grab: null };
+  state.won[w].push(...t.plays.filter((p) => !isTrooper(p.card)).map((p) => p.card)); // R6.1, R12.2: the 1s are on the line, not in the pile
+  state.tricksWon[w]++;
+  state.banked[w] += jumbucks; // R8.2: every Jumbuck in the trick, whoever played it
+  m.tricks++;
+  m.tricksWon[w]++;
+  m.banked[w] += jumbucks;
+  if (win.byJumbuck) { m.jumbuckTricks++; m.jumbuckTricksWon[w]++; }
+  if (w === t.leader) m.leaderWins++;
+  const r = state.run; // longest run (R8.6)
+  r.length = r.seat === w ? r.length + 1 : 1;
+  r.seat = w;
+  r.best = Math.max(r.best, r.length);
   state.tricks.push(record);
   state.trick = null;
   state.trickNo++;
   if (events) {
     events.push({ type: 'trick-won', handNo: state.handNo, trickNo: record.n, winner: record.winner, card: record.winningCard, byJumbuck: record.byJumbuck,
-      jumbucks, troopers, line: state.line.length, ledSuit: record.ledSuit });
+      jumbucks, troopers: trooperPlays.length, line: state.line.length, ledSuit: record.ledSuit });
   }
   const hidden = state.params.hidden;
-  if (win && (hidden ? state.pile.length > 0 : state.drinking.length > 0)) {
+  if (hidden ? state.pile.length > 0 : state.drinking.length > 0) {
     // R6.5, R6.7: the winner's grab decision (also on the hand's last trick). R6.6: none if the Billabong is empty.
     state.phase = 'grab';
-    state.toAct = win.seat;
+    state.toAct = w;
     if (events) {
-      events.push({ type: 'grab-offered', handNo: state.handNo, trickNo: record.n, seat: win.seat, drinking: hidden ? null : [...state.drinking],
+      events.push({ type: 'grab-offered', handNo: state.handNo, trickNo: record.n, seat: w, drinking: hidden ? null : [...state.drinking],
         hidden, handEndsIfLeft: handEndReason(state) !== null });
     }
     return;
@@ -191,7 +190,7 @@ function grabDecision(state, action, events, auto) {
 
 /** R7.2 step 6 (RV6.2 under all-clear): 'troopers' | 'out' | null. */
 export function handEndReason(state) {
-  if (state.line.length >= state.params.troopers) return 'troopers'; // takes precedence
+  if (state.line.length >= state.params.troopersToEnd) return 'troopers'; // R7.1: three or more (it can be 4); takes precedence
   if (state.rules.HAND_END === 'first-out') return state.hands.some((h) => h.length === 0) ? 'out' : null;
   const holders = state.hands.filter((h) => h.length > 0);
   if (holders.length < 2) return 'out'; // RV6.2 (c)
@@ -203,8 +202,8 @@ function afterTrick(state, events) {
   const reason = handEndReason(state);
   if (reason) { endHand(state, reason, events); return; }
   const last = state.tricks[state.tricks.length - 1];
-  // R6.8 the winner leads; R4.14 no winner: the same leader; RV6.3 a leader with no cards: next clockwise with cards.
-  let leader = last.winner === null ? last.leader : last.winner;
+  // R6.8 the winner leads; RV6.3 a leader with no cards: next clockwise with cards.
+  let leader = last.winner;
   if (!state.hands[leader].length) leader = seatsWithCards(state, leader)[0];
   if (leader === undefined || !state.hands[leader].length) throw new Error('R7.6: no player to lead holds a card');
   state.leader = leader;

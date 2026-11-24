@@ -26,7 +26,7 @@ function plural(k, one, many) {
 export function describeAction(action) {
   if (!action) return '';
   switch (action.type) {
-    case 'play': return action.card.startsWith('trooper-') ? 'Play a Trooper' : `Play ${cardName(action.card)}`;
+    case 'play': return `Play ${cardName(action.card)}`; // a Trooper is a 1 of its suit: 'Play Red 1'
     case 'grab': return `Grab ${cardName(action.card)}`;
     case 'leave': return 'Leave it drinking';
     case 'keep': return 'Keep it in your tucker bag';
@@ -53,16 +53,17 @@ export function describeEvent(ev, names) {
     }
     case 'card-played': {
       const s = who(ev.seat);
-      if (ev.trooper) return `${s} ${verb(s, 'plays')} a Trooper: ${plural(ev.line, 'Trooper', 'Troopers')} on the line.`;
-      if (ev.asLeader || ev.setsSuit) return `${s} ${verb(s, 'leads')} ${cardName(ev.card)}.`;
-      if (ev.trump) return `${s} ${verb(s, 'trumps')} with ${cardName(ev.card)}.`;
-      return `${s} ${verb(s, 'plays')} ${cardName(ev.card)}.`;
+      // A 1 is an ordinary card in the trick (it joins the line when the trick ends, R5.2), marked as a Trooper.
+      const name = ev.trooper ? `${cardName(ev.card)} (a Trooper)` : cardName(ev.card);
+      if (ev.asLeader || ev.setsSuit) return `${s} ${verb(s, 'leads')} ${name}.`;
+      if (ev.trump) return `${s} ${verb(s, 'trumps')} with ${name}.`;
+      return `${s} ${verb(s, 'plays')} ${name}.`;
     }
     case 'trick-won': {
-      if (ev.winner === null) return `Trick ${ev.trickNo}: nothing but Troopers, nobody wins it.`;
       const s = who(ev.winner);
       const sheep = ev.jumbucks ? `, banking ${plural(ev.jumbucks, 'sheep', 'sheep')}` : '';
-      return `${s} ${verb(s, 'wins')} trick ${ev.trickNo} with ${cardName(ev.card)}${sheep}.`;
+      const line = ev.troopers ? ` ${ev.troopers === 1 ? 'A Trooper goes' : `${ev.troopers} Troopers go`} to the line: ${plural(ev.line, 'Trooper', 'Troopers')} on the line.` : '';
+      return `${s} ${verb(s, 'wins')} trick ${ev.trickNo} with ${cardName(ev.card)}${sheep}.${line}`;
     }
     case 'grab-offered':
       return null; // the decision follows
@@ -79,7 +80,9 @@ export function describeEvent(ev, names) {
       return `${s} ${verb(s, 'looks')} at the top jumbuck.`;
     }
     case 'hand-ended': {
-      const why = ev.endReason === 'troopers' ? 'The third Trooper rides up' : 'A swagman is out of cards';
+      const why = ev.endReason !== 'troopers' ? 'A swagman is out of cards'
+        : ev.trooperLine === 3 ? 'The third Trooper rides up' // the song's three; a line of 4 is the rare exception
+          : `The Troopers ride up (${plural(ev.trooperLine, 'Trooper', 'Troopers')} on the line)`;
       const caught = ev.sheepCaught.map((k, s) => (k ? `${who(s)} ${plural(k, 'sheep', 'sheep')} (-${k * ev.penaltyPerSheep})` : null)).filter(Boolean);
       const reck = caught.length ? ` Caught with a jumbuck in the tucker bag: ${caught.join(', ')}, ${ev.penaltyPerSheep} a sheep.` : ' Nobody is caught.';
       const scores = ev.scores.map((x, s) => `${who(s)} ${x}`).join(', ');

@@ -5,7 +5,7 @@
 import { VARIANTS, DEFAULT_RULES, SUIT_NAMES, SUIT_ICONS, SUITS, rulesCode, resolveVariants } from '../engine/index.js';
 import { assetUrl, img, badgeImg, esc } from './assets.js';
 
-export const RULEBOOK_URL = 'rules/waltzing-matilda-rule-book-v4.pdf';
+export const RULEBOOK_URL = 'rules/waltzing-matilda-rule-book-v7.pdf';
 export const MAX_SEATS = 5;
 export const PLAYER_COUNTS = [2, 3, 4, 5];
 
@@ -32,19 +32,19 @@ const ICON_AGE = '<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="7" y="5" 
 // ---------- How to play ----------
 
 export function howToPlayHtml() {
-  const kinds = [...SUITS, 'jumbuck', 'trooper'];
+  const kinds = [...SUITS, 'jumbuck'];
   const suits = kinds.map((k) => `<li>${badgeImg(k, 'how__badge')}<span>${esc(SUIT_NAMES[k])} <small>${esc(SUIT_ICONS[k])}</small></span></li>`).join('');
   return `<div class="how">
     <p class="how__lead">Trumps are not dealt. They are the squatter's sheep, and you steal them by winning tricks. Play them before the troopers come, or be caught with a jumbuck in your tucker bag.</p>
     <ol class="how__steps">
-      <li><h3>The cards</h3><p>Four camp suits numbered 1 to 10, twelve <b>Jumbucks</b> (the trump suit, 1 to 12) and three <b>Troopers</b>. The Jumbucks wait face down on the <b>Billabong</b> with the top one turned up: a jumbuck has come down to drink. Nobody is dealt a Jumbuck.</p>
+      <li><h3>The cards</h3><p>Four camp suits numbered 1 to 10, twelve <b>Jumbucks</b> (the trump suit, 1 to 12) (52 cards in all). The 1 of each suit is a <b>Trooper</b>. The Jumbucks wait face down on the <b>Billabong</b> with the top one turned up: a jumbuck has come down to drink. Nobody is dealt a Jumbuck.</p>
         <ul class="how__suits" aria-label="The suits">${suits}</ul></li>
-      <li><h3>The deal</h3><p>Each player is dealt 12 cards (2 or 3 players), 10 (4 players) or 8 (5 players). All three Troopers are always dealt; the rest of the camp cards stay out. Everyone deals once, so a game is one hand per player.</p></li>
-      <li><h3>Lead and follow</h3><p>The player left of the dealer leads a camp card. You may lead a Jumbuck or a Trooper only if that is all you hold. Everyone else <b>must follow suit</b> if they can. If they cannot, they may play anything.</p></li>
-      <li><h3>The troopers</h3><p>A <b>Trooper</b> can be played at any time, even when you could follow suit. It never wins. It goes on the trooper line beside the Billabong: one, two, three. Each Trooper raises the price of every sheep caught in someone's hand.</p></li>
+      <li><h3>The deal</h3><p>Each player is dealt 12 cards (2 or 3 players), 10 (4 players) or 8 (5 players), at random from the 40 camp cards. With 2 or 3 players some camp cards stay out, unseen. Everyone deals once, so a game is one hand per player.</p></li>
+      <li><h3>Lead and follow</h3><p>The player left of the dealer leads a camp card. You may lead a Jumbuck only if that is all you hold. A 1 can be led like any camp card. Everyone else <b>must follow suit</b> if they can. If they cannot, they may play anything.</p></li>
+      <li><h3>The Troopers</h3><p>A 1 is a <b>Trooper</b>, but it is also an ordinary card of its suit: you must follow suit with it like any card, and it can win a trick if it is the highest card of the suit led. You may play a 1 on another suit only when you cannot follow. When the trick is over, every 1 played in it (whoever played it, and whether or not it won) goes on the <b>Trooper line</b> beside the Billabong. From the second Trooper on, each one raises the price of every sheep caught in someone's hand.</p></li>
       <li><h3>Win the trick</h3><p>The highest Jumbuck wins, so a Jumbuck played when you cannot follow is a trump. With no Jumbuck, the highest card of the suit led wins.</p></li>
       <li><h3>The theft</h3><p>The winner may <b>grab the drinking jumbuck</b> into their hand (everyone sees who took it), and the next one is turned up. The winner leads the next trick.</p></li>
-      <li><h3>The reckoning</h3><p>The hand ends after the trick in which the <b>third Trooper</b> is played, or when any player has no cards left after a trick. You score <b>+1</b> per trick won and <b>+1</b> per Jumbuck in the tricks you won. Every Jumbuck still in your hand is <b>caught</b>: it costs you 1 point for each Trooper on the line (at least 1; 3 if the third Trooper ended the hand).</p></li>
+      <li><h3>The reckoning</h3><p>The hand ends after the trick in which the <b>third Trooper</b> rides up, or when any player has no cards left after a trick. You score <b>+1</b> per trick won and <b>+1</b> per Jumbuck in the tricks you won. Every Jumbuck still in your hand is <b>caught</b>: it costs you 1 point for each Trooper on the line (at least 1; 3 if the third Trooper ended the hand). Rare exception: if another 1 lands in the same trick as the third Trooper, both count, and each caught sheep costs 4.</p></li>
       <li><h3>Winning</h3><p>The highest total after every player has dealt wins. If totals are tied, the tied player with the most points in the last hand wins; if that is level too, the win is shared.</p></li>
     </ol>
     <p class="how__link"><a href="${RULEBOOK_URL}" target="_blank" rel="noopener" data-action="rulebook">Read the full rule book (PDF)</a></p>
@@ -121,7 +121,7 @@ export function landingHtml(levels, setup = DEFAULT_SETUP, message = '') {
       <div class="hero__text">
         <p class="hero__hook">Trumps aren't dealt. They're the squatter's sheep, and you steal them by winning tricks. Play them before the troopers come, or be caught with a jumbuck in your tucker bag.</p>
         <p class="hero__strap">Steal the sheep. Beat the troopers.</p>
-        <p class="hero__sub">A trick-taking card game from the song, for 2 to 5 players. Win a trick, grab the sheep that came down to drink, and get rid of it before the third Trooper rides up.</p>
+        <p class="hero__sub">A trick-taking card game from the song, for 2 to 5 players. Win a trick, grab the sheep that came down to drink, and get rid of it before the Troopers ride up.</p>
       </div>
     </header>
     <ul class="stats" aria-label="At a glance">
@@ -147,7 +147,7 @@ export function landingHtml(levels, setup = DEFAULT_SETUP, message = '') {
     </section>
     <footer class="footer">
       <span><b>Game design: Dean Morris</b> &middot; Wombat Game Factory &middot; London, UK</span>
-      <span>Rule book v4 &middot; Prototype</span>
+      <span>Rule book v7 &middot; Prototype</span>
     </footer>
   </div>`;
 }

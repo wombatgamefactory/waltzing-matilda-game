@@ -1,7 +1,8 @@
 // sim-check.mjs - the simulator is deterministic and its records are consistent (a few seconds).
 // Same seed twice gives identical JSON (also across worker threads); every game plays n hands and the records agree
 // with the engine's own totals and winners; bad arguments are refused; --const is restored after a run; a few sanity
-// reference numbers (4p Medium: about 8.5 tricks per hand, third Trooper ends about 37% of hands);
+// reference numbers (4p Medium under the 1s-are-Troopers rules: about 7.6 tricks per hand, a line of three or more ends
+// about 88% of hands; the reference model ones:L1F0 gives 7.62 and 87.4%);
 // the report and the cross-check run.
 // Semantics: PERMANENTLY GREEN. Exit 1 on any failure.
 
@@ -41,7 +42,9 @@ for (const argv of [
     const w = winnersOf(g);
     return JSON.stringify(w.withTb) === JSON.stringify(g.win) && JSON.stringify(w.tied) === JSON.stringify(g.tied) && g.tb === (g.win.length < g.tied.length);
   }));
-  check(`${tag}: a hand ends on the third Trooper or a player running out`, games.every((g) => g.h.every((h) => (h.e === 't' ? h.ln === 3 : true) && h.pen >= 1)));
+  check(`${tag}: a hand ends on a line of 3 or 4, or a player running out with a line of 0 to 4`, games.every((g) => g.h.every((h) => (h.e === 't' ? (h.ln === 3 || h.ln === 4) : (h.ln >= 0 && h.ln <= 4)))));
+  const penRule = (argv.find((a) => a.startsWith('--variant.PENALTY=')) || '').slice(18) || 'per-trooper';
+  check(`${tag}: the price per sheep follows the penalty rule (${penRule}): max(1, line) / 2 / 4 when the Troopers end it`, games.every((g) => g.h.every((h) => h.pen === (penRule === 'flat-2' ? 2 : (penRule === 'third-4' && h.e === 't' ? 4 : Math.max(1, h.ln))))));
 }
 check('different seeds differ', JSON.stringify(run(['--games=30', '--seed=1', '--seats=easy'])) !== JSON.stringify(run(['--games=30', '--seed=2', '--seats=easy'])));
 {
@@ -72,16 +75,16 @@ check('different seeds differ', JSON.stringify(run(['--games=30', '--seed=1', '-
   check('bad variants, bots, counts and constants are refused', threw === bad.length, `${threw}/${bad.length}`);
 }
 
-// ---- sanity numbers (reference simulation, all-smart 4p: 8.5 tricks, 37% ended by the third Trooper, 53% of hands catch someone) ----
+// ---- sanity numbers (reference simulation ones:L1F0, all-Medium 4p: 7.62 tricks, 87.4% ended by a line of three or more, 66.8% of hands catch someone; this engine: 7.62 / 87.9% / 65.5%) ----
 {
   const games = run(['--players=4', '--seats=medium', '--games=300', '--seed=1']);
   const hands = games.flatMap((g) => g.h);
   const tp = mean(hands.map((h) => h.tp));
   const ends = mean(hands.map((h) => (h.e === 't' ? 1 : 0)));
   const caught = mean(hands.map((h) => (h.ct.some((c) => c > 0) ? 1 : 0)));
-  check('4p medium: 7.8 to 9.2 tricks per hand', tp > 7.8 && tp < 9.2, tp.toFixed(2));
-  check('4p medium: the third Trooper ends 30% to 45% of hands', ends > 0.3 && ends < 0.45, ends.toFixed(3));
-  check('4p medium: someone is caught in 45% to 62% of hands', caught > 0.45 && caught < 0.62, caught.toFixed(3));
+  check('4p medium: 7.0 to 8.3 tricks per hand', tp > 7.0 && tp < 8.3, tp.toFixed(2));
+  check('4p medium: a line of three or more ends 80% to 94% of hands', ends > 0.8 && ends < 0.94, ends.toFixed(3));
+  check('4p medium: someone is caught in 58% to 74% of hands', caught > 0.58 && caught < 0.74, caught.toFixed(3));
 }
 
 // ---- the report and the cross-check ----

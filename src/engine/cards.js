@@ -1,22 +1,22 @@
 // cards.js - card ids, the deck, sorting and display names.
 //
-// A card id is a string `<suit>-<number>` (R1.1, R1.3):
+// A card id is a string `<suit>-<number>` (R1.1, R1.3, R1.8):
 //   camp cards  'yellow-1' ... 'blue-10'   (suits yellow, green, red, blue; 1 low .. 10 high)
 //   Jumbucks    'jumbuck-1' ... 'jumbuck-12' (the trump suit)
-//   Troopers    'trooper-1' ... 'trooper-3'  (identical; the number exists only so every card is
-//               one physical card for conservation, R1.5)
-// Face assets: assets/cards/card-<id>.webp, except that every Trooper uses card-trooper.webp
-// (cardFace()).
+// 52 cards in all. THE 1 OF EACH CAMP SUIT IS A TROOPER (R1.8): 'yellow-1', 'green-1', 'red-1', 'blue-1' and
+// nothing else. A Trooper is at once a camp card and a Trooper. 'jumbuck-1' is NOT a Trooper and 'yellow-10'
+// is NOT a Trooper: isTrooper parses the id, it never uses startsWith / endsWith on the text.
+// Face assets: assets/cards/card-<id>.webp, except that a Trooper uses its own art, card-<suit>-1-trooper-v2
+// (cardFace(); the single place that names those files).
 
-import { SUITS, SUIT_ORDER, SUIT_NAMES, JUMBUCK, TROOPER, CONSTANTS } from './rules.js';
+import { SUITS, SUIT_ORDER, SUIT_NAMES, JUMBUCK, CONSTANTS } from './rules.js';
 
 export function cardSuit(card) {
   return card.slice(0, card.indexOf('-'));
 }
 
-/** The card's number: camp 1..10, Jumbuck 1..12; a Trooper has no rank (returns null, R1.4). */
+/** The card's number: camp 1..10 (a Trooper is rank 1, R1.4), Jumbuck 1..12. Never null. */
 export function cardValue(card) {
-  if (cardSuit(card) === TROOPER) return null;
   return Number(card.slice(card.indexOf('-') + 1));
 }
 
@@ -25,17 +25,19 @@ export function makeCard(suit, number) {
 }
 
 export const isJumbuck = (card) => card.startsWith('jumbuck-');
-export const isTrooper = (card) => card.startsWith('trooper-');
-export const isCamp = (card) => !isJumbuck(card) && !isTrooper(card);
+// The 40 camp ids, for a fast and exact membership test (a malformed id such as 'trooper-1' is not camp).
+const CAMP_IDS = new Set(SUITS.flatMap((s) => Array.from({ length: CONSTANTS.CAMP_MAX }, (_, i) => `${s}-${i + 1}`)));
+export const isCamp = (card) => CAMP_IDS.has(card);
+/** R1.8: a camp card of value 1 (and only that): isTrooper('red-1'); not 'jumbuck-1', 'yellow-10' or 'trooper-1'. */
+export const isTrooper = (card) => CAMP_IDS.has(card) && cardValue(card) === CONSTANTS.TROOPER_VALUE;
 
-/** True if `card` is a well-formed id of the full 55-card deck. */
+/** True if `card` is a well-formed id of the full 52-card deck. */
 export function isCard(card) {
   if (typeof card !== 'string' || !/^[a-z]+-\d{1,2}$/.test(card)) return false;
   const s = cardSuit(card);
   const k = Number(card.slice(card.indexOf('-') + 1));
   if (SUITS.includes(s)) return k >= CONSTANTS.CAMP_MIN && k <= CONSTANTS.CAMP_MAX;
   if (s === JUMBUCK) return k >= 1 && k <= CONSTANTS.JUMBUCK_MAX;
-  if (s === TROOPER) return k >= 1 && k <= CONSTANTS.TROOPER_COUNT;
   return false;
 }
 
@@ -51,16 +53,12 @@ export function jumbuckDeck(count = CONSTANTS.JUMBUCK_MAX) {
   return Array.from({ length: count }, (_, i) => makeCard(JUMBUCK, i + 1));
 }
 
-export function trooperDeck() {
-  return Array.from({ length: CONSTANTS.TROOPER_COUNT }, (_, i) => makeCard(TROOPER, i + 1));
-}
-
-/** All 55 cards (R1.1), in display order. */
+/** All 52 cards (R1.1), in display order. */
 export function fullDeck() {
-  return [...campDeck(), ...jumbuckDeck(), ...trooperDeck()];
+  return [...campDeck(), ...jumbuckDeck()];
 }
 
-/** Sort key (R1.3): Yellow, Green, Red, Blue, Jumbuck, Trooper; ascending within each. */
+/** Sort key (R1.3): Yellow, Green, Red, Blue, Jumbuck; ascending within each (a 1 is the lowest of its suit). */
 export function compareCards(a, b) {
   const ds = SUIT_ORDER.indexOf(cardSuit(a)) - SUIT_ORDER.indexOf(cardSuit(b));
   if (ds !== 0) return ds;
@@ -71,9 +69,8 @@ export function sortCards(cards) {
   return [...cards].sort(compareCards);
 }
 
-/** 'yellow-7' -> 'Yellow 7', 'jumbuck-4' -> 'Jumbuck 4', 'trooper-2' -> 'a Trooper'. */
+/** 'yellow-7' -> 'Yellow 7', 'jumbuck-4' -> 'Jumbuck 4', 'red-1' -> 'Red 1' (a Trooper, spec section 24 point 1). */
 export function cardName(card) {
-  if (isTrooper(card)) return 'a Trooper';
   return `${SUIT_NAMES[cardSuit(card)]} ${cardValue(card)}`;
 }
 
@@ -84,7 +81,7 @@ export function listCardNames(cards) {
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
 
-/** The face asset id of a card: 'card-yellow-7', 'card-jumbuck-12', 'card-trooper'. */
+/** The face asset id of a card: 'card-yellow-7', 'card-jumbuck-12'; a Trooper: 'card-red-1-trooper-v2'. */
 export function cardFace(card) {
-  return isTrooper(card) ? 'card-trooper' : `card-${card}`;
+  return isTrooper(card) ? `card-${card}-trooper-v2` : `card-${card}`;
 }

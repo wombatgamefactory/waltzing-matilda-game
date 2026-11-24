@@ -72,7 +72,7 @@ function run(label, playersFor, rules, games = GAMES) {
   check(`${label}: card conservation after every action (R12.1)`, cons === 0, `${cons}: ${firstProblem}`);
   check(`${label}: the player to act always holds a card (R7.6)`, empty === 0, `${empty}`);
   check(`${label}: state JSON round-trips`, rt === 0, `${rt}`);
-  console.log(`  ${label}: ${games} games, ${(actions / games).toFixed(0)} decisions/game, hand ends ${ends.troopers} troopers / ${ends.out} out, shared wins ${shared}, tiebreaks ${tiebreaks}`);
+  console.log(`  ${label}: ${games} games, ${(actions / games).toFixed(0)} decisions/game, hand ends ${ends.troopers} on a line of 3+ / ${ends.out} out, shared wins ${shared}, tiebreaks ${tiebreaks}`);
 }
 
 const t0 = process.hrtime.bigint();
@@ -85,8 +85,8 @@ for (const def of VARIANTS) {
   }
 }
 // Two combinations the panel allows (R13.1): every switch off-default at once, and hidden with two drinking.
-run('all non-default (2p: jumb-6)', (i) => 2 + (i % 4), { PENALTY: 'third-4', BANK: '2', JUMBUCKS: '6', DRINKING: '2', TROOPER_PLAY: 'void', HAND_END: 'all-clear', THIRD_TWIST: 'hidden' }, 300);
-run('drink-2 + all-clear + void', (i) => 2 + (i % 4), { DRINKING: '2', HAND_END: 'all-clear', TROOPER_PLAY: 'void' }, 300);
+run('all non-default (2p: jumb-6)', (i) => 2 + (i % 4), { PENALTY: 'third-4', BANK: '2', JUMBUCKS: '6', DRINKING: '2', HAND_END: 'all-clear', THIRD_TWIST: 'hidden' }, 300);
+run('drink-2 + all-clear', (i) => 2 + (i % 4), { DRINKING: '2', HAND_END: 'all-clear' }, 300);
 
 // Determinism: same seed, same game (state and events).
 {

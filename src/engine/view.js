@@ -15,8 +15,8 @@
 //
 // Voids are not announced (R18.3): shownVoids() derives them from the trick history.
 
-import { SUIT_ORDER, JUMBUCK, TROOPER, penaltyPerSheep } from './rules.js';
-import { cardSuit, fullDeck, jumbuckDeck, sortCards, isJumbuck, isTrooper, isCamp } from './cards.js';
+import { SUITS, SUIT_ORDER, JUMBUCK, penaltyPerSheep } from './rules.js';
+import { cardSuit, fullDeck, jumbuckDeck, sortCards, isJumbuck, isTrooper } from './cards.js';
 import { legalActionsFor } from './legality.js';
 import { forkRng, rngNext, shuffle } from './rng.js';
 
@@ -73,10 +73,10 @@ export function viewFor(state, seat) {
     drinking: [...state.drinking], // R17.2 (empty under hidden)
     pileCount: hidden ? null : state.pile.length, // R17.2
     peek: hidden && state.phase === 'grab' && state.toAct === seat && state.pile.length ? state.pile[0] : null, // R17.11
-    trooperLine: state.line.length, // R17.5
+    trooperLine: state.line.length, // R17.5: the line as it stands, without the 1s in the unfinished trick (R5.2)
     lineCards: [...state.line],
     price: penaltyPerSheep(state.rules, state.line.length), // a caught sheep's cost now (R17.5)
-    priceIfThird: penaltyPerSheep(state.rules, state.params.troopers, 'troopers'),
+    priceIfThird: penaltyPerSheep(state.rules, state.params.troopersToEnd, 'troopers'),
     outCount: state.out.length, // R17.7
     removed: [...state.removed], // RV3.2: Jumbucks not in play (public)
     tricksWon: [...state.tricksWon], // R17.4
@@ -107,29 +107,25 @@ export function legalActionsFromView(view) {
 
 /**
  * Suits (camp suits and 'jumbuck') each seat has SHOWN it lacks this hand (R18.3):
- *   - a non-Trooper card off the led suit shows a void in the led suit;
- *   - under V5 void, a Trooper played to a led suit shows a void in it (RV5.2);
- *   - a Jumbuck in a lead position shows no camp cards (R4.3); a Trooper in a lead position
- *     shows a hand of Troopers only (R4.5).
+ *   - any card off the led suit shows a void in the led suit (a 1 is an ordinary card of its suit, so a 1
+ *     of another suit is a void too; the first card played sets the suit, so a led 1 shows nothing);
+ *   - a Jumbuck in a lead position shows no camp cards (R4.3), so no 1 either.
  * Camp voids last the hand (camp cards are never drawn). A 'jumbuck' void ends when that seat
  * next grabs (or, under V7 hidden, looks at) a Jumbuck.
  * @returns {string[][]} by seat, in suit order
  */
 export function shownVoids(view) {
   const out = Array.from({ length: view.n }, () => new Set());
-  const voidRule = view.rules.TROOPER_PLAY === 'void';
-  const camp = SUIT_ORDER.filter((s) => s !== JUMBUCK && s !== TROOPER);
+  const camp = SUIT_ORDER.filter((s) => s !== JUMBUCK);
   const scan = (t) => {
     let led = null;
     for (const p of t.plays) {
       const s = cardSuit(p.card);
       if (led === null) {
-        if (isTrooper(p.card)) { for (const c of camp) out[p.seat].add(c); out[p.seat].add(JUMBUCK); continue; }
         led = s;
         if (s === JUMBUCK) for (const c of camp) out[p.seat].add(c);
         continue;
       }
-      if (isTrooper(p.card)) { if (voidRule) out[p.seat].add(led); continue; }
       if (s !== led) out[p.seat].add(led);
     }
   };
@@ -141,7 +137,7 @@ export function shownVoids(view) {
   return out.map((set) => SUIT_ORDER.filter((s) => set.has(s)));
 }
 
-/** Every card of the 55 the viewer can place this hand (own hand, played cards, line, drinking, removed, public Jumbucks). */
+/** Every card of the 52 the viewer can place this hand (own hand, played cards, line, drinking, removed, public Jumbucks). */
 function knownCards(view) {
   const known = new Set(view.hand);
   for (const t of view.tricks) for (const p of t.plays) known.add(p.card);
@@ -154,7 +150,7 @@ function knownCards(view) {
 }
 
 /**
- * Cards the viewer cannot place: other seats' camp cards and Troopers plus the camp cards out
+ * Cards the viewer cannot place: other seats' camp cards (1s included) plus the camp cards out
  * of play; under V7 hidden also the unseen Jumbucks (pile or other hands). Without hidden the
  * face-down pile's cards are known as a set (every Jumbuck in play not seen elsewhere), so they
  * are not "unknown" (pileCards gives them). Sorted.
@@ -173,30 +169,99 @@ export function pileCards(view) {
   return jumbuckDeck(view.params.jumbucks).filter((c) => !known.has(c));
 }
 
-/** Cards each seat has played this hand (completed tricks and the current one). */
-function playedCounts(view) {
-  const k = Array.from({ length: view.n }, () => 0);
-  for (const t of view.tricks) for (const p of t.plays) k[p.seat]++;
-  if (view.trick) for (const p of view.trick.plays) k[p.seat]++;
-  return k;
+/**
+ * Deals the unplaced camp cards (1s included: they are camp cards) to the other seats and the `out` pile so that
+ * every seat holds exactly need[s] cards and no seat holds a card of a suit it has shown it lacks.
+ *
+ * This is a proper assignment, not a greedy fill. At 4 and 5 players nothing is out, so the cards must fit the
+ * hands with no slack, and a greedy fill dead-ends often once voids are known (the fallback then ignores the
+ * voids and gives impossible worlds). Here the cards are placed one at a time in random order, each to a seat
+ * chosen with probability proportional to the room it has left, among only those placements after which the
+ * rest can still be completed (a Hall-condition check over the four suits, so it never dead-ends). With no
+ * voids at all this is exactly a uniform deal. Returns null only if the view itself is inconsistent.
+ * @returns {{ hands: string[][], out: string[] } | null}
+ */
+function assignCamp(pool, need, others, voids, rng) {
+  const n = need.length;
+  const OUT = n; // index of the "camp cards out" pile
+  const cap = [...need, 0];
+  let total = 0;
+  for (const s of others) total += need[s];
+  cap[OUT] = pool.length - total;
+  if (cap[OUT] < 0) return null;
+  const seatsAll = [...others, OUT];
+  const allowed = Array(n + 1).fill(0);
+  let anyVoid = false;
+  for (const s of others) {
+    for (let u = 0; u < SUITS.length; u++) if (!voids[s].has(SUITS[u])) allowed[s] |= 1 << u; else anyVoid = true;
+  }
+  allowed[OUT] = (1 << SUITS.length) - 1;
+  const hands = Array.from({ length: n }, () => []);
+  const out = [];
+  const cards = shuffle(rng, [...pool]);
+  if (!anyVoid) {
+    let i = 0;
+    for (const s of others) { hands[s] = cards.slice(i, i + need[s]); i += need[s]; }
+    return { hands, out: cards.slice(i) };
+  }
+  const sc = Array(SUITS.length).fill(0);
+  const suitOf = new Map();
+  for (const c of cards) { const u = SUITS.indexOf(cardSuit(c)); suitOf.set(c, u); sc[u]++; }
+  // Hall: every set of suits S must fit into the room of the places that accept some suit of S.
+  const feasible = () => {
+    for (let mask = 1; mask < (1 << SUITS.length); mask++) {
+      let supply = 0;
+      for (let u = 0; u < SUITS.length; u++) if (mask & (1 << u)) supply += sc[u];
+      if (!supply) continue;
+      let room = 0;
+      for (const o of seatsAll) if (allowed[o] & mask) room += cap[o];
+      if (supply > room) return false;
+    }
+    return true;
+  };
+  if (!feasible()) return null;
+  for (const c of cards) {
+    const u = suitOf.get(c);
+    sc[u]--;
+    const options = [];
+    let weight = 0;
+    for (const o of seatsAll) {
+      if (cap[o] <= 0 || !(allowed[o] & (1 << u))) continue;
+      cap[o]--;
+      if (feasible()) { options.push(o); weight += cap[o] + 1; } // room before this card
+      cap[o]++;
+    }
+    if (!options.length) return null; // cannot happen once the start is feasible
+    let r = rngNext(rng) * weight;
+    let pick = options[options.length - 1];
+    for (const o of options) { if (r < cap[o]) { pick = o; break; } r -= cap[o]; }
+    cap[pick]--;
+    if (pick === OUT) out.push(c); else hands[pick].push(c);
+  }
+  return { hands, out };
 }
 
 /**
  * A complete game state consistent with the view, for search bots (clone it and play on with
- * applyAction). Unseen Troopers go to other hands (all three are always dealt, R3.3); other
- * camp cards are dealt uniformly from the unknown cards, respecting shown voids (retrying, then
- * filling the most constrained seat first); the rest are the camp cards out. The pile order is
- * shuffled. Under V7 hidden each look by another seat is sampled as kept with probability 1/2
+ * applyAction). The unseen camp cards (1s included, as camp cards) go to the other hands or are out, dealt
+ * uniformly at random while honouring every shown void (assignCamp); the rest are the camp cards out.
+ * The pile order is shuffled. Under V7 hidden each look by another seat is sampled as kept with probability 1/2
  * (as far as unseen Jumbucks allow) and those seats get random unseen Jumbucks.
+ * @param {object} view
+ * @param {object} rng
+ * @param {{fallback?: number}} [info]  optional counters for tests: `fallback` is incremented when no world
+ *   honouring the shown voids exists (an inconsistent view) and the voids are ignored instead
  */
-export function determinise(view, rng) {
+export function determinise(view, rng, info) {
   const n = view.n;
   const me = view.seat;
   const hidden = view.params.hidden;
   const unknown = unknownCards(view);
   const voids = shownVoids(view).map((v) => new Set(v));
   const others = Array.from({ length: n }, (_, s) => s).filter((s) => s !== me);
-  const played = playedCounts(view);
+  const campPlayed = Array.from({ length: n }, () => 0);
+  for (const t of view.tricks) for (const p of t.plays) if (!isJumbuck(p.card)) campPlayed[p.seat]++;
+  if (view.trick) for (const p of view.trick.plays) if (!isJumbuck(p.card)) campPlayed[p.seat]++;
 
   // Jumbucks in other hands, and the pile.
   const heldJ = Array.from({ length: n }, () => []);
@@ -218,54 +283,18 @@ export function determinise(view, rng) {
     pile = shuffle(rng, unseenJ);
     if (view.peek) pile = [view.peek, ...pile.filter((c) => c !== view.peek)];
   }
-  // Non-Jumbuck cards each other seat holds.
-  const need = Array.from({ length: n }, (_, s) => {
-    if (s === me) return 0;
-    const count = hidden ? view.handSize - played[s] + heldJ[s].length : view.handCounts[s];
-    return count - heldJ[s].length;
-  });
-  const pool0 = unknown.filter((c) => !isJumbuck(c));
-  const troopers = pool0.filter(isTrooper);
-  const camp0 = pool0.filter(isCamp);
+  // Camp cards each other seat still holds: its hand at the deal, less the camp cards it has played (public).
+  const need = Array.from({ length: n }, (_, s) => (s === me ? 0 : view.handSize - campPlayed[s]));
+  const camp0 = unknown.filter((c) => !isJumbuck(c));
 
-  let hands = null;
-  for (let attempt = 0; attempt < 40 && !hands; attempt++) {
-    const got = Array.from({ length: n }, () => []);
-    // Troopers first: each to a random other seat with room (weighted by room left).
-    let ok = true;
-    for (const t of troopers) {
-      const room = others.map((s) => Math.max(0, need[s] - got[s].length));
-      const total = room.reduce((a, b) => a + b, 0);
-      if (!total) { ok = false; break; }
-      let r = rngNext(rng) * total;
-      let pick = others[others.length - 1];
-      for (let i = 0; i < others.length; i++) { if (r < room[i]) { pick = others[i]; break; } r -= room[i]; }
-      got[pick].push(t);
-    }
-    if (!ok) break;
-    const pool = shuffle(rng, [...camp0]);
-    const order = attempt < 20 ? others : [...others].sort((a, b) => voids[b].size - voids[a].size);
-    for (const s of order) {
-      for (let i = 0; i < pool.length && got[s].length < need[s];) {
-        if (voids[s].has(cardSuit(pool[i]))) { i++; continue; }
-        got[s].push(pool[i]);
-        pool.splice(i, 1);
-      }
-      if (got[s].length < need[s]) { ok = false; break; }
-    }
-    if (ok) hands = got;
+  let placed = assignCamp(camp0, need, others, voids, rng);
+  if (!placed) {
+    // The shown voids cannot all be honoured (the view is inconsistent): ignore them.
+    if (info) info.fallback = (info.fallback || 0) + 1;
+    placed = assignCamp(camp0, need, others, Array.from({ length: n }, () => new Set()), rng);
+    if (!placed) throw new Error('determinise: the unseen camp cards do not fit the other hands');
   }
-  if (!hands) {
-    // Voids cannot all be honoured (should not happen for a consistent view): ignore them.
-    const pool = shuffle(rng, [...camp0]);
-    hands = Array.from({ length: n }, () => []);
-    const ts = [...troopers];
-    for (const s of others) {
-      while (ts.length && hands[s].length < need[s]) hands[s].push(ts.shift());
-      hands[s].push(...pool.splice(0, need[s] - hands[s].length));
-    }
-  }
-  const dealtCamp = new Set(hands.flat());
+  const hands = placed.hands;
   for (const s of others) hands[s].push(...heldJ[s]);
   hands[me] = [...view.hand];
 
@@ -280,7 +309,7 @@ export function determinise(view, rng) {
   measures.grabs = measures.grabs.map((g) => (g === null ? 0 : g));
   return {
     kind: 'game',
-    schema: 1,
+    schema: 2,
     seed: 'determinised',
     n,
     rules: { ...view.rules },
@@ -297,7 +326,7 @@ export function determinise(view, rng) {
     toAct: view.toAct,
     leader: view.leader,
     hands: hands.map((h) => sortCards(h)),
-    out: sortCards(camp0.filter((c) => !dealtCamp.has(c))),
+    out: sortCards(placed.out),
     removed: [...view.removed],
     pile,
     drinking: [...view.drinking],

@@ -6,6 +6,9 @@
 
 import { SUIT_NAMES, cardSuit, cardName, listCardNames, isTrooper, isJumbuck, isCamp, legalActionsFromView } from '../engine/index.js';
 
+/** 'Red 7', or 'Red 1 (a Trooper)': a 1 is an ordinary card of its suit that goes to the Trooper line after the trick. */
+export const playName = (card) => (isTrooper(card) ? `${cardName(card)} (a Trooper)` : cardName(card));
+
 const isYou = (name) => name === 'You';
 
 /** 'Sam' -> "Sam's", 'You' -> 'your'. */
@@ -34,35 +37,34 @@ export function ledText(suit) {
  */
 export function trickSentence(trick, ev, names) {
   const led = trick.ledSuit;
-  let line = ev.line - trick.plays.filter((p) => isTrooper(p.card)).length;
-  let suitSet = false;
-  const parts = trick.plays.map((p) => {
+  const parts = trick.plays.map((p, i) => {
     const who = names[p.seat];
     const win = p.seat === ev.winner;
     let clause;
-    if (isTrooper(p.card)) {
-      line += 1;
-      clause = `${who} played a Trooper (${line} on the line)`;
-    } else if (!suitSet) {
-      suitSet = true;
-      clause = `${who} led ${cardName(p.card)}`;
-    } else if (p.trump) clause = `${who} had no ${suitName(led)} and trumped with ${cardName(p.card)}`;
-    else if (cardSuit(p.card) === led) clause = `${who} followed with ${cardName(p.card)}`;
-    else clause = `${who} had no ${suitName(led)} and threw ${cardName(p.card)}`;
+    if (i === 0) clause = `${who} led ${playName(p.card)}`;
+    else if (p.trump) clause = `${who} had no ${suitName(led)} and trumped with ${playName(p.card)}`;
+    else if (cardSuit(p.card) === led) clause = `${who} followed with ${playName(p.card)}`;
+    else clause = `${who} had no ${suitName(led)} and threw ${playName(p.card)}`;
     if (win) clause += ` and ${v(who, 'wins')}${ev.jumbucks ? `, banking ${sheep(ev.jumbucks)}` : ''}`;
     return clause;
   });
-  if (ev.winner === null) return `${parts.join('; ')}. Nothing but Troopers, so nobody wins the trick.`;
-  return `${parts.join('; ')}.`;
+  return `${parts.join('; ')}.${trooperLineText(ev)}`;
+}
+
+/** " 2 Troopers go to the line: 3 on the line." (the 1s played in a trick join the line when it ends), or ''. */
+export function trooperLineText(ev) {
+  if (!ev.troopers) return '';
+  const go = ev.troopers === 1 ? 'A Trooper goes' : `${ev.troopers} Troopers go`;
+  return ` ${go} to the line: ${ev.line} on the line.`;
 }
 
 /** The short banner under the trick: "Sam wins with Jumbuck 4 (trump), banking 2 sheep". */
 export function winnerBanner(banner, names) {
-  if (banner.winner === null) return 'Nothing but Troopers: nobody wins this trick.';
   const who = names[banner.winner];
   const trump = banner.byJumbuck ? ' (trump)' : '';
   const bank = banner.jumbucks ? `, banking ${sheep(banner.jumbucks)}` : '';
-  return `${who} ${v(who, 'wins')} with ${cardName(banner.card)}${trump}${bank}`;
+  const line = banner.troopers ? `. ${banner.troopers === 1 ? 'A Trooper goes' : `${banner.troopers} Troopers go`} to the line: ${banner.line} on the line` : '';
+  return `${who} ${v(who, 'wins')} with ${playName(banner.card)}${trump}${bank}${line}`;
 }
 
 /** "Take the sheep into your tucker bag" prompt for the grab step. `view` = the deciding seat's view. */
@@ -86,22 +88,20 @@ export function turnPrompt(view) {
   const hand = view.hand;
   const acts = legalActionsFromView(view);
   const camp = hand.filter(isCamp);
-  const troopers = hand.filter(isTrooper);
+  const ones = hand.filter(isTrooper);
   const led = t ? t.ledSuit : null;
   if (led === null) {
-    const prefix = t ? 'A Trooper was led, so no suit is set yet. ' : 'You lead. ';
-    if (camp.length) return `${prefix}Play a camp card: its suit becomes the suit led. A Jumbuck or a Trooper can be led only when that is all you hold.`;
-    if (hand.some(isJumbuck)) return `${prefix}You hold no camp cards, so you must lead a Jumbuck.`;
-    return `${prefix}You hold only Troopers, so you play one.`;
+    const trooperNote = ones.length ? ' Your 1s are Troopers: a 1 you play goes to the Trooper line when the trick ends.' : '';
+    if (camp.length) return `You lead. Play a camp card: its suit becomes the suit led. A Jumbuck can be led only when that is all you hold.${trooperNote}`;
+    return 'You lead. You hold no camp cards, so you must lead a Jumbuck.';
   }
   const follow = hand.filter((c) => cardSuit(c) === led);
   if (follow.length) {
-    const orTrooper = view.rules.TROOPER_PLAY === 'any' && troopers.length ? ', or play a Trooper instead' : '';
-    if (acts.length === 1) return `${ledText(led)}. ${cardName(acts[0].card)} is the only card you can play.`;
-    if (follow.length === 1 && !orTrooper) return `${ledText(led)}. ${cardName(follow[0])} is your only ${suitName(led)} card, so it is the only card you can play.`;
-    return `${ledText(led)}. You hold ${led === 'jumbuck' ? 'Jumbucks' : suitName(led)}, so you must follow suit${orTrooper}.`;
+    if (acts.length === 1) return `${ledText(led)}. ${playName(acts[0].card)} is the only card you can play.${isTrooper(acts[0].card) ? ' It goes to the Trooper line when the trick ends.' : ''}`;
+    const oneNote = follow.some(isTrooper) ? ` Your ${cardName(follow.find(isTrooper))} is a Trooper: playing it adds to the line.` : '';
+    return `${ledText(led)}. You hold ${led === 'jumbuck' ? 'Jumbucks' : suitName(led)}, so you must follow suit.${oneNote}`;
   }
-  if (acts.length === 1) return `${ledText(led)} and you have none. ${cardName(acts[0].card)} is your last card, so you play it.`;
+  if (acts.length === 1) return `${ledText(led)} and you have none. ${playName(acts[0].card)} is your last card, so you play it.${isTrooper(acts[0].card) ? ' It goes to the Trooper line when the trick ends.' : ''}`;
   const jumbucks = hand.filter(isJumbuck);
   if (led === 'jumbuck') return `${ledText(led)} and you have none. Play anything: you cannot win this trick.`;
   if (jumbucks.length) return `${ledText(led)} and you have no ${suitName(led)}. Play anything. A Jumbuck is trump: it beats every camp card.`;
@@ -125,12 +125,18 @@ export const points = (k) => `${k} point${k === 1 ? '' : 's'}`;
 export function previewText(pv, names) {
   if (!pv) return '';
   const name = cardName(pv.card);
-  if (pv.kind === 'trooper') {
-    let s = `A Trooper never wins and does not set the suit. It goes on the trooper line (${pv.line} of ${pv.limit}); a caught sheep would then cost ${points(pv.price)}.`;
-    if (pv.thirdEnds) s += ' It is the third Trooper: the hand ends after this trick and every sheep still in a hand is caught.';
-    else if (pv.final && pv.winnerSeat !== null) s += ` ${names[pv.winnerSeat]} ${v(names[pv.winnerSeat], 'wins')} the trick.`;
-    return s;
-  }
+  return `${previewBody(pv, names, name)}${pv.trooper ? ` ${trooperPreview(pv)}` : ''}`;
+}
+
+/** The Trooper sentence: a 1 goes to the line when the trick ends, and may end the hand. */
+function trooperPreview(pv) {
+  if (pv.ends) return pv.line > pv.limit
+    ? `It is a Trooper: with the other 1s in this trick it makes ${pv.line} Troopers on the line. That ends the hand after this trick, and every sheep still in a hand is caught for ${points(pv.price)} each.`
+    : `It is a Trooper: it goes to the line when the trick ends and would be the third. That ends the hand after this trick, and every sheep still in a hand is caught for ${points(pv.price)} each.`;
+  return `It is a Trooper: it goes to the line when the trick ends (${pv.line} of ${pv.limit} so far). A caught sheep would then cost ${points(pv.price)}.`;
+}
+
+function previewBody(pv, names, name) {
   if (pv.kind === 'lead') {
     const what = cardSuit(pv.card) === 'jumbuck' ? 'Jumbucks' : suitName(cardSuit(pv.card));
     return `${name}: you would lead ${what}. Everyone else must follow ${what === 'Jumbucks' ? 'Jumbucks' : 'suit'} if they can.`;
@@ -205,7 +211,7 @@ export function tiebreakText(result, names) {
 /** One-line summary of the hand for the log. */
 export function handEndText(ev, names) {
   const scores = ev.scores.map((x, s) => `${names[s]} ${x}`).join(', ');
-  const why = ev.endReason === 'troopers' ? 'The third Trooper rode up' : 'A player ran out of cards';
+  const why = ev.endReason === 'troopers' ? (ev.trooperLine > 3 ? `The Troopers rode up (${ev.trooperLine} on the line)` : 'The third Trooper rode up') : 'A player ran out of cards';
   return `${why}. Hand ${ev.handNo + 1} scores: ${scores}.`;
 }
 
