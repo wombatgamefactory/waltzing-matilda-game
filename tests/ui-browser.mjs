@@ -173,7 +173,7 @@ async function playHuman(page, limitMs = 170000) {
   check('landing: hero art loaded', await page.$eval('.hero__img', (i) => i.complete && i.naturalWidth > 100));
   const href = await page.getAttribute('a[data-action=rulebook]', 'href');
   const r = await page.request.get(BASE + href);
-  check('landing: rule book PDF link works', href === 'rules/waltzing-matilda-rule-book-v7.pdf' && r.status() === 200 && (await r.body()).slice(0, 4).toString() === '%PDF');
+  check('landing: rule book PDF link works', href === 'rules/waltzing-matilda-rule-book-v8.pdf' && r.status() === 200 && (await r.body()).slice(0, 4).toString() === '%PDF');
   check('landing: Playtest rules collapsed, no note', !(await page.$eval('#rules-panel', (d) => d.open)) && !(await page.isVisible('#rules-note')));
   await page.evaluate(() => { document.getElementById('rules-panel').open = true; });
   const rows = await page.locator('.rule:visible').count();

@@ -360,10 +360,10 @@ await scenario('Static check: referenced paths match file names exactly (Pages i
   }
   check(`${refs} references checked, every one an exact-case match for a tracked file`, bad.length === 0, bad.slice(0, 6).join('; '));
   check('assets/manifest.json has no absolute or Windows paths', manifestAbs === 0, `${manifestAbs} entries`);
-  const upper = tracked.filter((f) => /[A-Z]/.test(f) && !/^README\.md$/.test(f));
+  const upper = tracked.filter((f) => /[A-Z]/.test(f) && !/^(README|LICENSE)\.md$/.test(f));
   check('tracked file names are lowercase (nothing relies on case)', upper.length === 0, upper.slice(0, 5).join(', '));
   const big = tracked.filter((f) => fs.existsSync(path.join(ROOT, f)) && fs.statSync(path.join(ROOT, f)).size > 500 * 1024);
-  check('only the rule book PDF is over 500 KB', big.length === 1 && big[0] === 'rules/waltzing-matilda-rule-book-v7.pdf', big.join(', '));
+  check('only the rule book PDF is over 500 KB', big.length === 1 && big[0] === 'rules/waltzing-matilda-rule-book-v8.pdf', big.join(', '));
 });
 
 await scenario('Landing page from the sub-path: first paint weight, links, social tags', async () => {

@@ -5,7 +5,7 @@
 import { VARIANTS, DEFAULT_RULES, SUIT_NAMES, SUIT_ICONS, SUITS, rulesCode, resolveVariants } from '../engine/index.js';
 import { assetUrl, img, badgeImg, esc } from './assets.js';
 
-export const RULEBOOK_URL = 'rules/waltzing-matilda-rule-book-v7.pdf';
+export const RULEBOOK_URL = 'rules/waltzing-matilda-rule-book-v8.pdf';
 export const MAX_SEATS = 5;
 export const PLAYER_COUNTS = [2, 3, 4, 5];
 
@@ -147,7 +147,7 @@ export function landingHtml(levels, setup = DEFAULT_SETUP, message = '') {
     </section>
     <footer class="footer">
       <span><b>Game design: Dean Morris</b> &middot; Wombat Game Factory &middot; London, UK</span>
-      <span>Rule book v7 &middot; Prototype</span>
+      <span>© 2026 Dean Morris. All rights reserved. &middot; Rule book v8 &middot; Prototype</span>
     </footer>
   </div>`;
 }

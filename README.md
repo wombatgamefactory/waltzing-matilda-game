@@ -16,7 +16,7 @@ A trick-taking card game for 2 to 5 players, played in the browser. About 20 to 
 - The hand ends after the trick in which the **third Trooper** rides up, or when any player has no cards left after a trick. You score 1 point for each trick you won and 1 for each Jumbuck in the tricks you won. Every Jumbuck still in your hand is **caught** and costs you 1 point for each Trooper on the line (at least 1; 3 if the third Trooper ended the hand). Rare exception: if another 1 lands in the same trick as the third Trooper, both count, and each caught sheep costs 4.
 - Highest total after every player has dealt wins. If totals are tied, the tied player with the most points in the last hand wins; if that is level too, the win is shared.
 
-The printed rule book is in [`rules/`](rules/waltzing-matilda-rule-book-v7.pdf), and the page has a short how-to-play.
+The printed rule book is in [`rules/`](rules/waltzing-matilda-rule-book-v8.pdf), and the page has a short how-to-play.
 
 ## What is in the game
 
@@ -103,3 +103,7 @@ The engine never touches the page, so the same code runs in the browser, in the 
 ## Credits
 
 Game design: Dean Morris, Wombat Game Factory. Prototype art. Inspired by the Australian song "Waltzing Matilda" (words by A. B. "Banjo" Paterson, 1895, in the version published by Marie Cowan in 1903).
+
+## Copyright
+
+© 2026 Dean Morris. All rights reserved. See [LICENSE](LICENSE.md).

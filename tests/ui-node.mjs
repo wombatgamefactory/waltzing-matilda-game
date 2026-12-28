@@ -292,7 +292,7 @@ function diffKeys(a, b) {
   const levels = botLevels();
   const html = landingHtml(levels, DEFAULT_SETUP, '');
   check('landing: the hook, the strapline and the stat strip', html.includes("Trumps aren't dealt. They're the squatter's sheep, and you steal them by winning tricks. Play them before the troopers come, or be caught with a jumbuck in your tucker bag.") && /2-5<\/b><span>Players[\s\S]*20-30<\/b><span>Minutes[\s\S]*10\+<\/b><span>Ages/.test(html));
-  check('landing: the rule book link points at the v7 PDF and the file exists', RULEBOOK_URL === 'rules/waltzing-matilda-rule-book-v7.pdf' && html.includes(`href="${RULEBOOK_URL}"`) && fs.existsSync(new URL(`../${RULEBOOK_URL}`, import.meta.url)));
+  check('landing: the rule book link points at the v8 PDF and the file exists', RULEBOOK_URL === 'rules/waltzing-matilda-rule-book-v8.pdf' && html.includes(`href="${RULEBOOK_URL}"`) && fs.existsSync(new URL(`../${RULEBOOK_URL}`, import.meta.url)));
   check('landing: the watch-the-bots hint', /Set every seat to a bot to watch a game/.test(html));
   check('landing: seats for 2 to 5 players, names editable', [0, 1, 2, 3, 4].every((i) => html.includes(`name="type${i}"`) && html.includes(`name="name${i}"`)) && ['2', '3', '4', '5'].every((n) => html.includes(`name="players" value="${n}"`)));
   check('landing: credits and no email', /Game design: Dean Morris/.test(html) && !/@/.test(html.replace(/<svg[\s\S]*?<\/svg>/g, '')));
